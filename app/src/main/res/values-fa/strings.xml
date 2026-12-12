@@ -1,0 +1,151 @@
+<resources>
+
+    <string name="screen_search">جستجو</string>
+    <string name="screen_library">دانلودها</string>
+    <string name="screen_player">پخش‌کننده</string>
+    <string name="screen_settings">تنظیمات</string>
+
+    <string name="button_download">دانلود</string>
+
+    <string name="playlists_tab_title">پلی‌لیست‌ها</string>
+    <string name="playlists_button_create">ساخت پلی‌لیست</string>
+    <string name="playlists_cover">کاور</string>
+    <string name="playlists_empty">هیچ پلی‌لیستی پیدا نشد.</string>
+    <string name="playlists_back">بازگشت</string>
+
+    <string name="songs_tab_title">آهنگ‌ها</string>
+    <string name="songs_button_shuffleplay">پخش تصادفی</string>
+    <string name="songs_cover">کاور</string>
+    <string name="songs_empty">هیچ آهنگی پیدا نشد.</string>
+
+    <string name="player_playpause">پخش/توقف</string>
+    <string name="player_previous">قبلی</string>
+    <string name="player_next">بعدی</string>
+    <string name="player_shuffle">تصادفی</string>
+    <string name="player_repeat">تکرار</string>
+
+    <string name="dialog_permissions_title">نیاز به مجوز</string>
+    <string name="dialog_permissions_button_deny">رد کردن</string>
+    <string name="dialog_permissions_button_allow">اجازه دادن</string>
+
+    <string name="permission_description_internet">جستجوی آهنگ نیاز به مجوز %s دارد.</string>
+    <string name="permission_description_write">دانلود آهنگ نیاز به مجوز %s دارد.</string>
+    <string name="permission_description_read">بارگذاری آهنگ‌های دانلود‌شده نیاز به مجوز %s دارد.</string>
+    <string name="permission_description_foreground">پخش موسیقی نیاز به مجوز %s دارد.</string>
+
+    <string name="toast_app_permission_request_denied">بدون این مجوز برنامه کار نمی‌کند.</string>
+
+    <string name="dialog_file_permission_request">لطفاً مجوز ویرایش این فایل را بدهید.</string>
+    <string name="toast_file_permission_request_denied">بدون این مجوز نمی‌توان این فایل را تغییر داد.</string>
+
+    <string name="dialog_download_title">در حال دانلود</string>
+    <string name="dialog_download_error">خطایی رخ داد. دوباره تلاش کنید.</string>
+    <string name="dialog_download_progress">%.1f مگابایت</string>
+    <string name="dialog_download_speed">%.1f مگابایت بر ثانیه</string>
+    <string name="dialog_download_button_cancel">لغو دانلود</string>
+    <string name="dialog_download_button_hide">پنهان کردن</string>
+    <string name="toast_download_hidden">دانلود در پس‌زمینه ادامه پیدا می‌کند.</string>
+    <string name="toast_download_preparing">دانلود تمام شد؛ در حال آماده‌سازی آهنگ…</string>
+    <string name="toast_download_completed">آهنگ به دانلودها اضافه شد.</string>
+    <string name="toast_download_unavailable">این ویدیو برای دانلود آماده نشد. VPN یا شبکه را عوض کنید یا ویدیوی دیگری امتحان کنید.</string>
+    <string name="toast_already_downloaded">این آهنگ قبلاً دانلود شده است.</string>
+
+    <string name="notification_channel_download_progress">پیشرفت دانلود</string>
+    <string name="notification_channel_download_progress_description">پیشرفت دانلود جاری را نشان می‌دهد.</string>
+    <string name="notification_channel_download_complete">دانلودهای کامل‌شده</string>
+    <string name="notification_channel_download_complete_description">وقتی آهنگی دانلود شد به شما اطلاع می‌دهد.</string>
+    <string name="notification_download_title">دانلود آهنگ</string>
+    <string name="notification_download_in_progress">در حال دانلود…</string>
+    <string name="notification_download_preparing">در حال آماده‌سازی آهنگ…</string>
+    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f مگابایت</string>
+    <string name="notification_download_completed_title">دانلود کامل شد</string>
+    <string name="notification_download_completed_text">%1$s به دانلودها اضافه شد.</string>
+    <string name="notification_download_cancel">لغو</string>
+
+    <string name="dialog_share_download_title">دانلود ویدیو؟</string>
+    <string name="dialog_button_cancel">لغو</string>
+    <string name="toast_share_no_youtube_link">لینک یوتیوب پیدا نشد.</string>
+
+    <string name="dialog_edit_song_title">ویرایش آهنگ</string>
+    <string name="dialog_edit_song_button_delete">حذف</string>
+    <string name="dialog_edit_song_button_save">ذخیره</string>
+    <string name="dialog_edit_song_label_title">عنوان</string>
+    <string name="dialog_edit_song_label_artist">هنرمند</string>
+
+    <string name="dialog_update_title">به‌روزرسانی موجود است</string>
+    <string name="dialog_update_button_cancel">بعداً</string>
+    <string name="dialog_update_button_open">صفحه‌ی دانلود</string>
+
+    <string name="dialog_create_playlist_title">ساخت پلی‌لیست</string>
+    <string name="dialog_create_playlist_button_create">ساخت</string>
+    <string name="dialog_create_playlist_button_cancel">لغو</string>
+
+    <string name="dialog_edit_playlist_title">ویرایش پلی‌لیست</string>
+    <string name="dialog_edit_playlist_button_delete">حذف</string>
+    <string name="dialog_edit_playlist_button_save">ذخیره</string>
+    <string name="dialog_edit_playlist_button_cancel">لغو</string>
+
+    <string name="dialog_createedit_playlist_label_name">نام پلی‌لیست</string>
+    <string name="dialog_createedit_playlist_title_selected">آهنگ‌های انتخاب‌شده: %d</string>
+    <string name="dialog_createedit_playlist_button_select_all">انتخاب همه</string>
+
+    <string name="toast_back_button_close">برای بستن برنامه دوباره کلیک کنید.</string>
+    <string name="toast_coming_soon">به‌زودی.</string>
+
+    <string name="setting_category_downloads">دانلودها</string>
+    <string name="setting_category_theme">رنگ‌ها</string>
+    <string name="setting_category_browser">مرورگر</string>
+    <string name="setting_category_app">برنامه</string>
+
+    <string name="setting_title_playsongafterdownload">پخش آهنگ پس از دانلود</string>
+    <string name="setting_description_playsongafterdownload">به‌محض پایان دانلود، آهنگ در پخش‌کننده باز می‌شود.</string>
+
+    <string name="setting_title_autodownload">دانلود خودکار</string>
+    <string name="setting_description_autodownload">به‌محض کلیک روی یک ویدیو، دانلود شروع می‌شود.</string>
+
+    <string name="setting_title_downloadbuffer">بافر دانلود</string>
+    <string name="setting_description_downloadbuffer">تغییر این مقدار ممکن است دانلود را سریع‌تر یا کندتر کند (یا کاملاً خراب کند). مقدار به کیلوبایت.</string>
+
+    <string name="setting_title_theme">رنگ‌ها</string>
+    <string name="setting_description_theme">انتخاب بین حالت تاریک یا روشن.</string>
+
+    <string name="setting_title_resetbrowser">بازنشانی مرورگر</string>
+    <string name="setting_description_resetbrowser">پاک کردن حافظه پنهان و کوکی‌های مرورگر.</string>
+
+    <string name="setting_title_updates">به‌روزرسانی‌ها</string>
+    <string name="setting_description_updates">هنگام شروع برنامه به‌روزرسانی‌ها را بررسی کن.</string>
+
+    <string name="setting_title_language">زبان</string>
+    <string name="setting_description_language">زبان برنامه را انتخاب کنید.</string>
+
+    <string name="setting_theme_option_auto">خودکار</string>
+    <string name="setting_theme_option_dark">تیره</string>
+    <string name="setting_theme_option_light">روشن</string>
+
+    <string name="language_english">انگلیسی</string>
+    <string name="language_kurdish_sorani">کردی (سورانی)</string>
+    <string name="language_persian">فارسی</string>
+
+    <string name="settings_button_reset">بازنشانی تنظیمات</string>
+
+    <string name="setting_title_publicproxy">استفاده از پروکسی‌های عمومی مرورگر</string>
+    <string name="setting_description_publicproxy">به‌صورت پیش‌فرض خاموش است. با فعال‌سازی، فهرستی از پروکسی‌های عمومی از گیت‌هاب بارگیری می‌شود و ترافیک مرورگر از آن‌ها عبور می‌کند. گردانندگان این پروکسی‌ها می‌توانند ترافیک شما را ببینند یا تغییر دهند. فقط در صورت اعتماد فعال کنید.</string>
+
+    <string name="proxy_loading">در حال آماده‌سازی پروکسی‌های عمومی…</string>
+    <string name="proxy_loading_description">لیست پروکسی‌ها از اینترنت دریافت می‌شود؛ چند ثانیه طول می‌کشد.</string>
+    <string name="proxy_unavailable">بارگیری لیست پروکسی‌های سالم ممکن نشد.</string>
+
+    <string name="browser_error_title">یوتیوب باز نشد</string>
+    <string name="browser_error_description">صفحه لود نشد. اتصال اینترنت را بررسی کنید. اگر یوتیوب در شبکه‌ی شما محدود شده، VPN یا پروکسی عمومی را روشن کنید و دوباره تلاش کنید.</string>
+    <string name="browser_error_detail">%1$s (کد %2$d)</string>
+    <string name="browser_error_retry">تلاش دوباره</string>
+    <string name="browser_error_open_browser">باز کردن در مرورگر</string>
+    <string name="browser_error_enable_proxy">استفاده از پروکسی عمومی</string>
+    <string name="browser_error_disable_proxy">خاموش کردن پروکسی</string>
+
+    <string name="setting_title_kurdishonlysearch">فقط آهنگ‌های کردی</string>
+    <string name="setting_description_kurdishonlysearch">صفحه جست‌وجو را با آهنگ‌های کردی همه گویش‌ها (کرمانجی، سورانی، بادینی، گورانی، زازاکی و …) باز می‌کند.</string>
+
+    <string name="settings_developer_credit">توسعه‌دهنده: حسن تکنو</string>
+
+</resources>

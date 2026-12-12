@@ -1,0 +1,29 @@
+# Gradle and Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+.idea/
+*.iml
+
+# Build outputs and local release artifacts
+/dist/
+*.apk
+*.aab
+*.log
+
+# Firebase project config: download it from the Firebase console (see FIREBASE_SETUP.md).
+/app/google-services.json
+
+# Release signing files: never commit the keystore or its passwords.
+/keystore/
+keystore.properties
+*.jks
+*.keystore
+
+# Local tooling
+/openjdk-17-termux.deb
+.DS_Store

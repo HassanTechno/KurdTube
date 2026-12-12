@@ -1,0 +1,154 @@
+<resources>
+
+    <string name="app_name">KurdTube</string>
+    <string name="github_account">HassanTechno</string>
+
+    <string name="screen_search">Search</string>
+    <string name="screen_library">Downloads</string>
+    <string name="screen_player">Player</string>
+    <string name="screen_settings">Settings</string>
+
+    <string name="button_download">Download</string>
+
+    <string name="playlists_tab_title">Playlists</string>
+    <string name="playlists_button_create">Create Playlist</string>
+    <string name="playlists_cover">Cover</string>
+    <string name="playlists_empty">No playlists found.</string>
+    <string name="playlists_back">Back</string>
+
+    <string name="songs_tab_title">Songs</string>
+    <string name="songs_button_shuffleplay">Shuffle Play</string>
+    <string name="songs_cover">Cover</string>
+    <string name="songs_empty">No songs found.</string>
+
+    <string name="player_playpause">Play/Pause</string>
+    <string name="player_previous">Previous</string>
+    <string name="player_next">Next</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_repeat">Repeat</string>
+
+    <string name="dialog_permissions_title">Permission required</string>
+    <string name="dialog_permissions_button_deny">Deny</string>
+    <string name="dialog_permissions_button_allow">Allow</string>
+
+    <string name="permission_description_internet">Searching for a song requires the permission %s.</string>
+    <string name="permission_description_write">Downloading a song requires the permission %s.</string>
+    <string name="permission_description_read">Loading downloaded songs requires the permission %s.</string>
+    <string name="permission_description_foreground">Playing music requires the permission %s.</string>
+
+    <string name="toast_app_permission_request_denied">The app does not work without this permission.</string>
+
+    <string name="dialog_file_permission_request">Please grant the permission to modify this file.</string>
+    <string name="toast_file_permission_request_denied">Can\'t modify this file without the permission.</string>
+
+    <string name="dialog_download_title">Downloading</string>
+    <string name="dialog_download_error">An error occurred. Try again.</string>
+    <string name="dialog_download_progress">%.1f MB</string>
+    <string name="dialog_download_speed">%.1f MB/s</string>
+    <string name="dialog_download_button_cancel">Cancel Download</string>
+    <string name="dialog_download_button_hide">Hide</string>
+    <string name="toast_download_hidden">Download continues in the background.</string>
+    <string name="toast_download_preparing">Download finished. Preparing the song…</string>
+    <string name="toast_download_completed">Song added to Downloads.</string>
+    <string name="toast_download_unavailable">Could not prepare this video for download. Change your VPN/network or try another video.</string>
+    <string name="toast_already_downloaded">This song is already in Downloads.</string>
+
+    <string name="notification_channel_download_progress">Download progress</string>
+    <string name="notification_channel_download_progress_description">Shows the progress of the current download.</string>
+    <string name="notification_channel_download_complete">Completed downloads</string>
+    <string name="notification_channel_download_complete_description">Notifies you when a song has been downloaded.</string>
+    <string name="notification_download_title">Downloading song</string>
+    <string name="notification_download_in_progress">Downloading…</string>
+    <string name="notification_download_preparing">Preparing the song…</string>
+    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f MB</string>
+    <string name="notification_download_completed_title">Download complete</string>
+    <string name="notification_download_completed_text">%1$s was added to Downloads.</string>
+    <string name="notification_download_cancel">Cancel</string>
+
+    <string name="dialog_share_download_title">Download video?</string>
+    <string name="dialog_button_cancel">Cancel</string>
+    <string name="toast_share_no_youtube_link">No YouTube link found.</string>
+
+    <string name="dialog_edit_song_title">Edit Song</string>
+    <string name="dialog_edit_song_button_delete">Delete</string>
+    <string name="dialog_edit_song_button_save">Save</string>
+    <string name="dialog_edit_song_label_title">Title</string>
+    <string name="dialog_edit_song_label_artist">Artist</string>
+
+    <string name="dialog_update_title">Update available</string>
+    <string name="dialog_update_button_cancel">Later</string>
+    <string name="dialog_update_button_open">Open download page</string>
+
+    <string name="dialog_create_playlist_title">Create Playlist</string>
+    <string name="dialog_create_playlist_button_create">Create</string>
+    <string name="dialog_create_playlist_button_cancel">Cancel</string>
+
+    <string name="dialog_edit_playlist_title">Edit Playlist</string>
+    <string name="dialog_edit_playlist_button_delete">Delete</string>
+    <string name="dialog_edit_playlist_button_save">Save</string>
+    <string name="dialog_edit_playlist_button_cancel">Cancel</string>
+
+    <string name="dialog_createedit_playlist_label_name">Playlist Name</string>
+    <string name="dialog_createedit_playlist_title_selected">Selected songs: %d</string>
+    <string name="dialog_createedit_playlist_button_select_all">Select all</string>
+
+    <string name="toast_back_button_close">Click again to close app.</string>
+    <string name="toast_coming_soon">Coming soon.</string>
+
+    <string name="setting_category_downloads">Downloads</string>
+    <string name="setting_category_theme">Theme</string>
+    <string name="setting_category_browser">Browser</string>
+    <string name="setting_category_app">Application</string>
+
+    <string name="setting_title_playsongafterdownload">Play song after download</string>
+    <string name="setting_description_playsongafterdownload">Opens the song in the media player as soon as the download is finished.</string>
+
+    <string name="setting_title_autodownload">Auto Download</string>
+    <string name="setting_description_autodownload">Starts the download as soon as you click on a video.</string>
+
+    <string name="setting_title_downloadbuffer">Download Buffer</string>
+    <string name="setting_description_downloadbuffer">Adjusting this value might make downloads faster or slower (or break them altogether). Value in kilobytes.</string>
+
+    <string name="setting_title_theme">Colors</string>
+    <string name="setting_description_theme">Select between dark or light color mode.</string>
+
+    <string name="setting_title_resetbrowser">Reset browser</string>
+    <string name="setting_description_resetbrowser">Clear browser cache and cookies.</string>
+
+    <string name="setting_title_publicproxy">Use public browser proxies</string>
+    <string name="setting_description_publicproxy">Off by default. When enabled, loads a community proxy list from GitHub and routes browser traffic through public proxies. Their operators can see or modify your traffic. Enable only if you trust them.</string>
+
+    <string name="proxy_loading">Preparing public proxies…</string>
+    <string name="proxy_loading_description">The proxy list is fetched from the internet. This can take a few seconds.</string>
+    <string name="proxy_unavailable">Could not load a working proxy list.</string>
+
+    <string name="browser_error_title">YouTube did not open</string>
+    <string name="browser_error_description">The page could not be loaded. Check your internet connection. If YouTube is restricted on your network, turn on a VPN or the public proxy and try again.</string>
+    <string name="browser_error_detail">%1$s (code %2$d)</string>
+    <string name="browser_error_retry">Try again</string>
+    <string name="browser_error_open_browser">Open in browser</string>
+    <string name="browser_error_enable_proxy">Use public proxy</string>
+    <string name="browser_error_disable_proxy">Turn off proxy</string>
+
+    <string name="setting_title_kurdishonlysearch">Kurdish music only</string>
+    <string name="setting_description_kurdishonlysearch">Opens the search page with Kurdish music of all dialects (Kurmanji, Sorani, Badini, Gorani, Zazaki, …).</string>
+
+    <string name="setting_title_updates">Updates</string>
+    <string name="setting_description_updates">Check for updates when the app starts.</string>
+
+    <string name="setting_title_language">Language</string>
+    <string name="setting_description_language">Choose the language of the app.</string>
+
+    <string name="setting_theme_option_auto">Auto</string>
+    <string name="setting_theme_option_dark">Dark</string>
+    <string name="setting_theme_option_light">Light</string>
+
+    <string name="language_english">English</string>
+    <string name="language_kurdish_sorani">Kurdish (Sorani)</string>
+    <string name="language_persian">Persian</string>
+
+    <string name="settings_button_reset">Reset Settings</string>
+
+    <string name="settings_developer_credit">Developer by Hassan Techno</string>
+
+</resources>

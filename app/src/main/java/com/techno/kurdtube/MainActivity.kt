@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
                     }
                     Lifecycle.Event.ON_START -> viewModel.playerManager.load(applicationContext)
+                    Lifecycle.Event.ON_RESUME -> viewModel.updateManager.onAppResumed()
                     Lifecycle.Event.ON_STOP -> viewModel.playerManager.unload()
                     Lifecycle.Event.ON_DESTROY -> currentBrowser = null
                     else -> {}

@@ -4,8 +4,10 @@ import com.techno.kurdtube.backend.utils.LOG
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URI
 import java.net.URL
+import java.net.URLConnection
 import java.net.URLDecoder
 
 /** The player API did not hand out a usable stream. */
@@ -156,15 +158,17 @@ object YoutubeApi {
      * Blocking: asks every client and keeps the best audio stream, so the user gets the
      * highest quality stream that the network currently serves.
      *
+     * @param proxy optional proxy for the whole request; googlevideo binds the returned
+     * URLs to the IP that asked for them, so the download has to reuse this proxy.
      * @throws YoutubeResolutionException when no client returned an audio stream.
      */
-    fun resolveAudio(videoId: String): YoutubeAudioStream {
+    fun resolveAudio(videoId: String, proxy: Proxy? = null): YoutubeAudioStream {
         var lastError: Exception? = null
 
         //the visionOS client serves the whole file, the mobile clients only a prefetch
         for (client in clients.filter { it.needsVisitorData }) {
             try {
-                return resolveWith(client, videoId)
+                return resolveWith(client, videoId, proxy)
             } catch (error: Exception) {
                 LOG("YoutubeApi ${client.name} failed: ${error.message}")
                 lastError = error
@@ -175,7 +179,7 @@ object YoutubeApi {
 
         for (client in clients.filterNot { it.needsVisitorData }) {
             try {
-                val stream = resolveWith(client, videoId)
+                val stream = resolveWith(client, videoId, proxy)
 
                 if (bestStream == null) {
                     bestStream = stream
@@ -210,15 +214,15 @@ object YoutubeApi {
         return stream.contentLength > other.contentLength
     }
 
-    private fun resolveWith(client: Client, videoId: String): YoutubeAudioStream {
-        val response = request(client, videoId)
+    private fun resolveWith(client: Client, videoId: String, proxy: Proxy?): YoutubeAudioStream {
+        val response = request(client, videoId, proxy)
         return parsePlayerResponse(videoId, response)
     }
 
-    private fun request(client: Client, videoId: String): String {
+    private fun request(client: Client, videoId: String, proxy: Proxy?): String {
         val body = buildRequestBody(client, videoId)
 
-        val connection = (URL(PLAYER_URL).openConnection() as HttpURLConnection).apply {
+        val connection = (openConnection(URL(PLAYER_URL), proxy) as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "POST"
@@ -231,7 +235,7 @@ object YoutubeApi {
 
             if (client.needsVisitorData) {
                 //without it YouTube answers LOGIN_REQUIRED ("confirm you're not a bot")
-                setRequestProperty("X-Goog-Visitor-Id", getVisitorData(videoId))
+                setRequestProperty("X-Goog-Visitor-Id", getVisitorData(videoId, proxy))
                 setRequestProperty("Origin", "https://www.youtube.com")
                 setRequestProperty("Accept-Language", "en-us,en;q=0.5")
             }
@@ -262,14 +266,19 @@ object YoutubeApi {
     /**
      * Reads the visitor data out of the watch page. YouTube expects it together with the
      * visionOS player request; without it the request is answered with LOGIN_REQUIRED.
+     *
+     * The cached id is reused through any proxy: it belongs to the YouTube session, not to
+     * the exit IP.
      */
-    private fun getVisitorData(videoId: String): String {
+    private fun getVisitorData(videoId: String, proxy: Proxy?): String {
         cachedVisitorData?.let { return it }
 
         val userAgent = clients.first { it.needsVisitorData }.userAgent
         val connection =
-            (URL("https://www.youtube.com/watch?v=$videoId").openConnection()
-                    as HttpURLConnection).apply {
+            (openConnection(
+                URL("https://www.youtube.com/watch?v=$videoId"),
+                proxy
+            ) as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 requestMethod = "GET"
@@ -299,6 +308,14 @@ object YoutubeApi {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /**
+     * `URL.openConnection(proxy)` rejects a null proxy, so the direct path keeps using the
+     * plain overload.
+     */
+    private fun openConnection(url: URL, proxy: Proxy?): URLConnection {
+        return if (proxy == null) url.openConnection() else url.openConnection(proxy)
     }
 
     private fun buildRequestBody(client: Client, videoId: String): String {

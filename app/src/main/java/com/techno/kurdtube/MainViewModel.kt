@@ -163,7 +163,13 @@ class MainViewModel(
 
     // download ==========================================
 
-    val downloadManager = YoutubeDownloadManager(getAppContext(), libraryManager.songManager)
+    val downloadManager = YoutubeDownloadManager(
+        getAppContext(),
+        libraryManager.songManager,
+        isProxyEnabled = { isPublicProxyEnabled() },
+        findProxy = { publicProxyManager.findDownloadProxy() },
+        invalidateProxy = { publicProxyManager.invalidateDownloadProxy() }
+    )
 
     fun startDownload() {
         val downloadInfo = downloadInfoState ?: return

@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.techno.kurdtube.BuildConfig
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.setting.Setting
 import com.techno.kurdtube.backend.setting.SettingType
@@ -119,7 +120,16 @@ fun SettingsComponent(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .padding(top = 8.dp, bottom = 24.dp)
+                .padding(top = 8.dp)
+                .alpha(0.5f)
+        )
+
+        Text(
+            text = stringResource(id = R.string.settings_version, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 2.dp, bottom = 24.dp)
                 .alpha(0.5f)
         )
 

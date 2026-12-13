@@ -78,6 +78,14 @@
     <string name="dialog_update_title">Update available</string>
     <string name="dialog_update_button_cancel">Later</string>
     <string name="dialog_update_button_open">Open download page</string>
+    <string name="dialog_update_button_download">Download</string>
+    <string name="dialog_update_button_install">Install</string>
+    <string name="dialog_update_button_retry">Retry</string>
+    <string name="dialog_update_downloading">Downloading… %1$d%%</string>
+    <string name="dialog_update_downloading_unknown">Downloading…</string>
+    <string name="dialog_update_download_failed">The update could not be downloaded.</string>
+    <string name="dialog_update_checksum_failed">The downloaded file is damaged. Try again.</string>
+    <string name="dialog_update_install_permission">Allow KurdTube to install this update, then return to the app.</string>
 
     <string name="dialog_create_playlist_title">Create Playlist</string>
     <string name="dialog_create_playlist_button_create">Create</string>
@@ -150,5 +158,6 @@
     <string name="settings_button_reset">Reset Settings</string>
 
     <string name="settings_developer_credit">Developer by Hassan Techno</string>
+    <string name="settings_version">Version %1$s</string>
 
 </resources>

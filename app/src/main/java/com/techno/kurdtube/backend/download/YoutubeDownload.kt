@@ -6,7 +6,9 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
+import java.net.URLConnection
 
 /** The download link of the web player is no longer valid (it expires after a while). */
 class ExpiredLinkException(message: String) : IOException(message)
@@ -40,15 +42,20 @@ class YoutubeDownload(
      *  otherwise the download URL is parsed for a "clen" query parameter, or defaults to -1L.
      *  This is provided by the caller (YoutubeBrowser) via YoutubeDownloadInfo.
      */
-    initialContentLength: Long = -1L
+    initialContentLength: Long = -1L,
+    /** Optional proxy for the media request. googlevideo signs the URL for the IP that
+     *  resolved it, so the proxy has to be the same one the link was resolved through.
+     */
+    private val proxy: Proxy? = null
 ) {
 
     /** Entry point used by the player, which hands over the captured request. */
-    constructor(downloadInfo: YoutubeDownloadInfo) : this(
+    constructor(downloadInfo: YoutubeDownloadInfo, proxy: Proxy? = null) : this(
         downloadInfo.videoTitle,
         downloadInfo.downloadUrl.toString(),
         /* mimeType = */ downloadInfo.mimeType,
-        /* initialContentLength = */ downloadInfo.contentLength
+        /* initialContentLength = */ downloadInfo.contentLength,
+        proxy
     )
 
     private val queryParameters: Map<String, String> = parseQueryParameters(downloadUrl)
@@ -258,7 +265,16 @@ class YoutubeDownload(
     private fun openConnection(startOffset: Long): HttpURLConnection {
         val url = buildUrl(startOffset)
 
-        return (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection: URLConnection =
+            if (proxy == null) {
+                URL(url).openConnection()
+            } else {
+                //googlevideo binds the signed URL to the IP of the resolver, so a proxied
+                //link must be fetched through the same proxy
+                URL(url).openConnection(proxy)
+            }
+
+        return (connection as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "GET"

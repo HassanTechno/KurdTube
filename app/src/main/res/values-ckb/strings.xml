@@ -75,6 +75,14 @@
     <string name="dialog_update_title">نوێکردنەوە بەردەستە</string>
     <string name="dialog_update_button_cancel">دواتر</string>
     <string name="dialog_update_button_open">لاپەڕەی داگرتن</string>
+    <string name="dialog_update_button_download">داگرتن</string>
+    <string name="dialog_update_button_install">دامەزراندن</string>
+    <string name="dialog_update_button_retry">دووبارە هەوڵدان</string>
+    <string name="dialog_update_downloading">داگرتن… %1$d%%</string>
+    <string name="dialog_update_downloading_unknown">داگرتن…</string>
+    <string name="dialog_update_download_failed">نوێکردنەوەکە نەتوانرا دابگیرێت.</string>
+    <string name="dialog_update_checksum_failed">فایلی داگیراو تێکچووە. دووبارە هەوڵ بدە.</string>
+    <string name="dialog_update_install_permission">ڕێگە بە KurdTube بدە ئەم نوێکردنەوەیە دابمەزرێنێت، پاشان بگەڕێوە بۆ بەرنامەکە.</string>
 
     <string name="dialog_create_playlist_title">دروستکردنی لیستی لێدان</string>
     <string name="dialog_create_playlist_button_create">دروستکردن</string>
@@ -147,5 +155,6 @@
     <string name="setting_description_kurdishonlysearch">لاپەڕەی گەڕان بە گۆرانی کوردی هەموو زاراوەکان (کورمانجی، سۆرانی، بادینی، گۆرانی، زازاکی و …) دەکاتەوە.</string>
 
     <string name="settings_developer_credit">گەشەپێدەر: حەسەن تەکنۆ</string>
+    <string name="settings_version">وەشان %1$s</string>
 
 </resources>

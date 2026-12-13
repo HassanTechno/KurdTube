@@ -283,6 +283,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
             //dialogs
 
             val update = updateManager.isUpdateAvailable()
+            val updateDownloadState = updateManager.getDownloadState()
             val missingPermission = appPermissionManager.getMissingPermission()
             val filePermissionRequest = filePermissionManager.getRequest()
             val editSong = libraryManager.getEditSong()
@@ -292,11 +293,16 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
 
                 update != null -> {
                     UpdateDialogComponent(
-                        title = update.title,
-                        version = update.version,
-                        description = update.description,
+                        update = update,
+                        downloadState = updateDownloadState,
                         onCancel = {
                             updateManager.hideUpdate()
+                        },
+                        onDownload = {
+                            updateManager.downloadUpdate(update)
+                        },
+                        onInstall = {
+                            updateManager.installUpdate()
                         },
                         onOpen = {
                             updateManager.hideUpdate()

@@ -75,6 +75,14 @@
     <string name="dialog_update_title">به‌روزرسانی موجود است</string>
     <string name="dialog_update_button_cancel">بعداً</string>
     <string name="dialog_update_button_open">صفحه‌ی دانلود</string>
+    <string name="dialog_update_button_download">دانلود</string>
+    <string name="dialog_update_button_install">نصب</string>
+    <string name="dialog_update_button_retry">تلاش دوباره</string>
+    <string name="dialog_update_downloading">در حال دانلود… %1$d%%</string>
+    <string name="dialog_update_downloading_unknown">در حال دانلود…</string>
+    <string name="dialog_update_download_failed">به‌روزرسانی دانلود نشد.</string>
+    <string name="dialog_update_checksum_failed">فایل دانلودشده آسیب دیده است. دوباره تلاش کنید.</string>
+    <string name="dialog_update_install_permission">اجازه دهید KurdTube این به‌روزرسانی را نصب کند، سپس به برنامه بازگردید.</string>
 
     <string name="dialog_create_playlist_title">ساخت پلی‌لیست</string>
     <string name="dialog_create_playlist_button_create">ساخت</string>
@@ -147,5 +155,6 @@
     <string name="setting_description_kurdishonlysearch">صفحه جست‌وجو را با آهنگ‌های کردی همه گویش‌ها (کرمانجی، سورانی، بادینی، گورانی، زازاکی و …) باز می‌کند.</string>
 
     <string name="settings_developer_credit">توسعه‌دهنده: حسن تکنو</string>
+    <string name="settings_version">نسخه %1$s</string>
 
 </resources>

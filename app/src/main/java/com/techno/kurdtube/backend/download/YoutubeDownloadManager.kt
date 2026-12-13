@@ -4,14 +4,23 @@ import android.content.Context
 import android.net.Uri
 import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.library.SongManager
+import com.techno.kurdtube.backend.utils.DownloadLog
 import com.techno.kurdtube.backend.utils.LOG
 import com.techno.kurdtube.backend.utils.async
 import com.techno.kurdtube.backend.utils.sync
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.util.concurrent.Future
 
 class YoutubeDownloadManager(
     private val context: Context,
-    private val songManager: SongManager
+    private val songManager: SongManager,
+    /** True when the user turned on the in-app public proxy. */
+    private val isProxyEnabled: () -> Boolean = { false },
+    /** Blocking: returns a proxy that can reach YouTube, null when none works. */
+    private val findProxy: () -> Proxy? = { null },
+    /** Drops the cached proxy after a failed proxied download. */
+    private val invalidateProxy: () -> Unit = {}
 ) {
 
     private val downloadState = YoutubeDownloadState()
@@ -75,6 +84,13 @@ class YoutubeDownloadManager(
                 var written = 0L
                 var renewals = 0
 
+                // googlevideo refuses the media request when the exit IP that resolved
+                // the link differs from the one that downloads it (VPN, proxy, carrier
+                // NAT). If the public proxy is on, the whole resolve + download is
+                // retried through it once.
+                var proxy: Proxy? = null
+                var proxyScanAttempted = false
+
                 while (true) {
                     try {
                         written = downloadFile(current, currentUri, bufferBytes, removedUris)
@@ -85,20 +101,65 @@ class YoutubeDownloadManager(
                         val videoId =
                             YoutubeApi.extractVideoId(downloadInfo.videoUrl.toString())
 
+                        DownloadLog.append(
+                            context,
+                            "link refused${if (proxy != null) " (proxy)" else " (direct)"}: " +
+                                    error.message
+                        )
+
                         if (cancelled || videoId == null || renewals >= MAX_LINK_RENEWALS) {
+                            DownloadLog.append(
+                                context,
+                                "download failed after $renewals renewals: ${error.message}"
+                            )
                             throw error
                         }
 
-                        renewals++
-                        LOG("download link expired, resolving a fresh one ($renewals)")
+                        if (proxy != null) {
+                            // the proxy did not help either: drop it and go direct again
+                            invalidateProxy()
+                            DownloadLog.append(context, "proxy download failed, retrying direct")
+                            proxy = null
+                        } else if (renewals >= 1 && !proxyScanAttempted && isProxyEnabled()) {
+                            // the first renewal stays direct; only a second 403 triggers
+                            // the proxy scan, and only once per download
+                            proxyScanAttempted = true
+                            proxy = try {
+                                findProxy()
+                            } catch (scanError: Exception) {
+                                LOG("download proxy scan failed: ${scanError.message}")
+                                null
+                            }
 
-                        val stream = YoutubeApi.resolveAudio(videoId)
-                        current = YoutubeDownload(
-                            stream.title,
-                            stream.downloadUrl,
-                            stream.mimeType,
-                            stream.contentLength
-                        )
+                            if (proxy != null) {
+                                DownloadLog.append(context, "download proxy: ${proxyLabel(proxy)}")
+                            } else {
+                                DownloadLog.append(
+                                    context,
+                                    "no working download proxy, staying direct"
+                                )
+                            }
+                        }
+
+                        renewals++
+                        LOG("download link expired, resolving a fresh one ($renewals, proxy=${proxy != null})")
+
+                        val next = try {
+                            resolveDownload(videoId, proxy)
+                        } catch (resolveError: Exception) {
+                            if (proxy == null) throw resolveError
+
+                            // a broken proxy must not cost the download
+                            invalidateProxy()
+                            DownloadLog.append(
+                                context,
+                                "proxy resolve failed: ${resolveError.message}"
+                            )
+                            proxy = null
+                            resolveDownload(videoId, null)
+                        }
+
+                        current = next
 
                         deleteIntermediate(currentUri, removedUris)
                         lastReportedBytes = 0L
@@ -141,6 +202,7 @@ class YoutubeDownloadManager(
                 sync { onSuccess(song, removedUris.toSet()) }
             } catch (error: Throwable) {
                 LOG("DOWNLOAD FAILED ${error.message}")
+                DownloadLog.append(context, "download failed: ${error.message}")
 
                 if (!cancelled) {
                     sync { downloadState.fail() }
@@ -349,10 +411,30 @@ class YoutubeDownloadManager(
         return limited.ifBlank { FALLBACK_FILE_NAME }
     }
 
+    /** Resolves a fresh signed link, through [proxy] when one is given. */
+    private fun resolveDownload(videoId: String, proxy: Proxy?): YoutubeDownload {
+        val stream = YoutubeApi.resolveAudio(videoId, proxy)
+
+        return YoutubeDownload(
+            stream.title,
+            stream.downloadUrl,
+            stream.mimeType,
+            stream.contentLength,
+            proxy
+        )
+    }
+
+    private fun proxyLabel(proxy: Proxy): String {
+        val address = proxy.address() as? InetSocketAddress
+        return if (address != null) "${address.hostString}:${address.port}" else proxy.toString()
+    }
+
     companion object {
         private const val PROGRESS_STEP_BYTES = 32L * 1024L
         private const val PROGRESS_INTERVAL_MS = 250L
-        private const val MAX_LINK_RENEWALS = 3
+
+        /** direct, proxy, direct and one more direct attempt */
+        private const val MAX_LINK_RENEWALS = 4
         private const val MAX_FILE_NAME_LENGTH = 120
         private const val FALLBACK_FILE_NAME = "audio"
         private const val MP3_EXTENSION = ".mp3"

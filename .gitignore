@@ -21,8 +21,12 @@ captures/
 # Release signing files: never commit the keystore or its passwords.
 /keystore/
 keystore.properties
+keystore.properties.*
 *.jks
 *.keystore
+
+# Local release build artifacts
+/app/release/
 
 # Local tooling
 /openjdk-17-termux.deb

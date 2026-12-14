@@ -3,6 +3,8 @@ package com.techno.kurdtube.backend.player
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -15,8 +17,6 @@ import com.techno.kurdtube.backend.analytics.AnalyticsManager
 import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.utils.LOG
 import org.json.JSONObject
-import java.util.*
-import kotlin.concurrent.fixedRateTimer
 
 class PlayerManager(
     private val analytics: AnalyticsManager? = null,
@@ -39,7 +39,29 @@ class PlayerManager(
 
     private lateinit var playerFuture: ListenableFuture<MediaController>
 
-    private lateinit var positionIncrementTimer: Timer
+    // MediaController is thread-confined to the main thread, so all position reads
+    // and playback-state saves have to happen here as well.
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val positionTicker =
+        object : Runnable {
+            override fun run() {
+                if (this@PlayerManager::player.isInitialized) {
+                    if (playerState.isPlaying) {
+                        // Read the real position instead of adding a second, so a seek
+                        // or a delay in the service does not make the shown time drift.
+                        playerState.position = player.currentPosition
+                    }
+                }
+
+                tick++
+                if (tick % SAVE_POSITION_INTERVAL_TICKS == 0L) {
+                    savePlaybackState()
+                }
+
+                mainHandler.postDelayed(this, TICK_INTERVAL_MS)
+            }
+        }
 
     fun load(context: Context) {
         LOG("loadPlayer")
@@ -56,26 +78,14 @@ class PlayerManager(
             MoreExecutors.directExecutor(),
         )
 
-        val period = 1000L
-        positionIncrementTimer =
-            fixedRateTimer(period = period) {
-                if (playerState.isPlaying) {
-                    // Read the real position instead of adding a second, so a seek
-                    // or a delay in the service does not make the shown time drift.
-                    playerState.position = player.currentPosition
-                }
-
-                tick++
-                if (tick % SAVE_POSITION_INTERVAL_TICKS == 0L) {
-                    savePlaybackState()
-                }
-            }
+        mainHandler.removeCallbacks(positionTicker)
+        mainHandler.postDelayed(positionTicker, TICK_INTERVAL_MS)
     }
 
     fun unload() {
         LOG("unloadPlayer")
+        mainHandler.removeCallbacks(positionTicker)
         savePlaybackState()
-        positionIncrementTimer.cancel()
         MediaController.releaseFuture(playerFuture)
     }
 
@@ -292,6 +302,7 @@ class PlayerManager(
         const val PLAYBACK_PREFERENCES = "playback"
         const val KEY_LAST_SONG = "last_song"
         const val KEY_LAST_POSITION = "last_position"
+        const val TICK_INTERVAL_MS = 1000L
         const val SAVE_POSITION_INTERVAL_TICKS = 5L
     }
 }

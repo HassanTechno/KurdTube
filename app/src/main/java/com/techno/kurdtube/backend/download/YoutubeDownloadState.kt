@@ -5,6 +5,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.techno.kurdtube.backend.utils.LOG
 
+/** The stage of a playlist download; the playlist is only created after the last song. */
+enum class PlaylistStage {
+    NONE,
+    RESOLVING,
+    DOWNLOADING,
+    CREATING,
+}
+
+enum class PlaylistItemState {
+    PENDING,
+    DOWNLOADING,
+    COMPLETED,
+    FAILED,
+}
+
+data class PlaylistDownloadItem(
+    val title: String,
+    val state: PlaylistItemState = PlaylistItemState.PENDING,
+)
+
 class YoutubeDownloadState {
     init {
         LOG("init YoutubeDownloadState")
@@ -28,6 +48,10 @@ class YoutubeDownloadState {
     var playlistIndex by mutableStateOf(0)
     var playlistCount by mutableStateOf(0)
 
+    /** Playlist UI state. The songs are only listed under the pending playlist row. */
+    var playlistStage by mutableStateOf(PlaylistStage.NONE)
+    var playlistItems by mutableStateOf(emptyList<PlaylistDownloadItem>())
+
     private var lastUpdateTime = 0L
 
     val progressPercent: Float
@@ -50,6 +74,50 @@ class YoutubeDownloadState {
     val error: Boolean
         get() = progressBytes < 0L
 
+    /** Progress of the whole playlist; completed and failed songs both count as done. */
+    val playlistOverallProgress: Float
+        get() {
+            val total = playlistItems.size.takeIf { it > 0 } ?: playlistCount
+            if (total <= 0) return 0f
+            if (playlistStage == PlaylistStage.CREATING) return 1f
+
+            val finished =
+                playlistItems.count {
+                    it.state == PlaylistItemState.COMPLETED ||
+                        it.state == PlaylistItemState.FAILED
+                }
+            val currentItem = playlistItems.getOrNull(playlistIndex - 1)
+            val current =
+                if (playlistStage == PlaylistStage.DOWNLOADING &&
+                    currentItem?.state == PlaylistItemState.DOWNLOADING
+                ) {
+                    progressPercent.coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+
+            return ((finished + current) / total).coerceIn(0f, 1f)
+        }
+
+    /** The fill of one song row; the current row follows the byte progress. */
+    fun playlistItemProgress(index: Int): Float {
+        val item = playlistItems.getOrNull(index) ?: return 0f
+
+        return when (item.state) {
+            PlaylistItemState.COMPLETED, PlaylistItemState.FAILED -> {
+                1f
+            }
+
+            PlaylistItemState.DOWNLOADING -> {
+                if (index + 1 == playlistIndex) progressPercent.coerceIn(0f, 1f) else 0f
+            }
+
+            PlaylistItemState.PENDING -> {
+                0f
+            }
+        }
+    }
+
     /** Resets the state for a new download. Call on the main thread. */
     fun prepare(
         name: String,
@@ -66,6 +134,8 @@ class YoutubeDownloadState {
         playlistName = ""
         playlistIndex = 0
         playlistCount = 0
+        playlistStage = PlaylistStage.NONE
+        playlistItems = emptyList()
         active = true
     }
 
@@ -78,6 +148,30 @@ class YoutubeDownloadState {
         playlistName = name
         playlistIndex = 0
         playlistCount = count
+        playlistStage = PlaylistStage.RESOLVING
+        playlistItems = emptyList()
+    }
+
+    /** Fills the pending rows as soon as the full playlist is resolved. */
+    fun setPlaylistTitles(titles: List<String>) {
+        playlistItems =
+            titles.map { title ->
+                PlaylistDownloadItem(title = title, state = PlaylistItemState.PENDING)
+            }
+        playlistCount = titles.size
+    }
+
+    fun setPlaylistItemState(
+        index: Int,
+        state: PlaylistItemState,
+    ) {
+        val item = playlistItems.getOrNull(index) ?: return
+        if (item.state == state) return
+
+        playlistItems =
+            playlistItems.toMutableList().apply {
+                this[index] = item.copy(state = state)
+            }
     }
 
     /**
@@ -101,7 +195,14 @@ class YoutubeDownloadState {
         hidden = wasHidden
         playlistIndex = index
         playlistCount = count
+        playlistStage = PlaylistStage.DOWNLOADING
         active = true
+        setPlaylistItemState(index - 1, PlaylistItemState.DOWNLOADING)
+    }
+
+    /** All songs are downloaded; the playlist file is being written now. */
+    fun markPlaylistCreating() {
+        playlistStage = PlaylistStage.CREATING
     }
 
     /** Closes the progress dialog without cancelling the running download. */
@@ -149,6 +250,8 @@ class YoutubeDownloadState {
         playlistName = ""
         playlistIndex = 0
         playlistCount = 0
+        playlistStage = PlaylistStage.NONE
+        playlistItems = emptyList()
     }
 
     fun fail() {

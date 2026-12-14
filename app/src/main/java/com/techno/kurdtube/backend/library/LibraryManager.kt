@@ -6,11 +6,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.techno.kurdtube.backend.download.Mp3Converter
 import com.techno.kurdtube.backend.mediastore.MediaStoreManager
 import com.techno.kurdtube.backend.permission.FilePermissionManager
 import com.techno.kurdtube.backend.permission.FilePermissionRequest
+import com.techno.kurdtube.backend.utils.LOG
 import com.techno.kurdtube.backend.utils.async
 import com.techno.kurdtube.backend.utils.sync
+
+data class CutResult(
+    val uri: Uri,
+    val displayPath: String,
+    val suggestedName: String,
+)
 
 class LibraryManager(
     private val context: Context,
@@ -48,6 +56,8 @@ class LibraryManager(
 
     /** Every song, including the songs that only belong to a downloaded playlist. */
     fun getAllSongs(): List<Song> = songsStateList
+
+    fun isSongHidden(song: Song): Boolean = song.contentUri.toString() in hiddenSongUrisState
 
     /** Hides the songs of a downloaded playlist from the Songs tab. */
     fun hideSongsFromSongsTab(songs: List<Song>) {
@@ -140,23 +150,128 @@ class LibraryManager(
     }
 
     fun deleteSong(song: Song) {
+        deleteSongs(listOf(song))
+    }
+
+    /**
+     * Deletes the files and the library rows of [songs]. When [playlistToUpdate] is given,
+     * the deleted songs are also removed from that playlist file.
+     */
+    fun deleteSongs(
+        songs: List<Song>,
+        playlistToUpdate: Playlist? = null,
+        onFinished: (deletedCount: Int) -> Unit = {},
+    ) {
+        val uniqueSongs = songs.distinctBy { it.contentUri }
+        if (uniqueSongs.isEmpty()) {
+            onFinished(0)
+            return
+        }
+
         async {
             filePermissionManager.handleSecurityException(
                 f = {
-                    val rowsDeleted = songManager.deleteSong(song.contentUri)
-                    if (rowsDeleted == 1) {
-                        songsStateList.remove(song)
-                        forgetHiddenSong(song)
+                    val deleted = mutableListOf<Song>()
+
+                    for (song in uniqueSongs) {
+                        val exists =
+                            try {
+                                songManager.exists(song.contentUri)
+                            } catch (error: Exception) {
+                                if (error is SecurityException) throw error
+                                false
+                            }
+
+                        if (!exists) {
+                            // already gone; still clean the library row and playlist
+                            deleted.add(song)
+                            continue
+                        }
+
+                        val rowsDeleted = songManager.deleteSong(song.contentUri)
+                        if (rowsDeleted > 0) deleted.add(song)
+                    }
+
+                    if (playlistToUpdate != null && deleted.isNotEmpty()) {
+                        removeSongsFromPlaylist(playlistToUpdate, deleted)
+                    }
+
+                    sync {
+                        deleted.forEach { song ->
+                            songsStateList.removeAll { it.contentUri == song.contentUri }
+                            forgetHiddenSong(song)
+                        }
+                        onFinished(deleted.size)
                     }
                 },
                 onSecurityException = {
-                    filePermissionManager.setRequest(
-                        FilePermissionRequest(it) { success ->
-                            if (success) deleteSong(song)
-                        },
-                    )
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(it) { success ->
+                                if (success) {
+                                    deleteSongs(uniqueSongs, playlistToUpdate, onFinished)
+                                }
+                            },
+                        )
+                    }
                 },
             )
+        }
+    }
+
+    /** Rewrites a playlist without [songs]; used for batch delete and move-to-Songs. */
+    private fun removeSongsFromPlaylist(
+        playlist: Playlist,
+        songs: List<Song>,
+    ) {
+        val removedUris = songs.map { it.contentUri.toString() }.toSet()
+        val storedUris = playlistManager.readPlaylist(playlist.uri) ?: return
+        val remaining = storedUris.filterNot { it in removedUris }
+        if (playlistManager.writePlaylist(playlist.uri, remaining)) {
+            sync {
+                playlist.songs =
+                    playlist.songs?.filterNot {
+                        it.contentUri.toString() in removedUris
+                    }
+            }
+        }
+    }
+
+    /**
+     * Moves playlist songs back to the Songs tab. The files stay where they are; only the
+     * hidden flag and the playlist entry are removed.
+     */
+    fun moveSongsToSongs(
+        playlist: Playlist,
+        songs: List<Song>,
+        onFinished: (movedCount: Int) -> Unit = {},
+    ) {
+        val uniqueSongs = songs.distinctBy { it.contentUri }
+        if (uniqueSongs.isEmpty()) {
+            onFinished(0)
+            return
+        }
+
+        async {
+            val movedUris = uniqueSongs.map { it.contentUri.toString() }.toSet()
+            val storedUris = playlistManager.readPlaylist(playlist.uri)
+            if (storedUris == null) {
+                sync { onFinished(0) }
+                return@async
+            }
+
+            val remaining = storedUris.filterNot { it in movedUris }
+            if (!playlistManager.writePlaylist(playlist.uri, remaining)) {
+                sync { onFinished(0) }
+                return@async
+            }
+
+            sync {
+                showSongsInSongsTab(uniqueSongs)
+                playlist.songs =
+                    playlist.songs?.filterNot { it.contentUri.toString() in movedUris }
+                onFinished(uniqueSongs.size)
+            }
         }
     }
 
@@ -289,33 +404,202 @@ class LibraryManager(
     }
 
     fun deletePlaylist(playlistFile: Playlist) {
-        async {
-            val playlistSongUris =
-                playlistManager.readPlaylist(playlistFile.uri)?.toSet() ?: emptySet()
+        deletePlaylists(listOf(playlistFile))
+    }
 
+    /**
+     * Deletes playlists and their playlist-only songs. Songs that are also referenced by
+     * another playlist, or that the user moved to the Songs tab, are kept.
+     */
+    fun deletePlaylists(
+        playlists: List<Playlist>,
+        onFinished: (deletedPlaylists: Int) -> Unit = {},
+    ) {
+        val targets = playlists.distinctBy { it.uri }
+        if (targets.isEmpty()) {
+            onFinished(0)
+            return
+        }
+
+        async {
             filePermissionManager.handleSecurityException(
                 f = {
-                    val rowsDeleted = playlistManager.deletePlaylist(playlistFile.uri)
-                    if (rowsDeleted == 1) {
-                        playlistsStateList.remove(playlistFile)
+                    val targetUris = targets.map { it.uri }.toSet()
+                    val otherPlaylistSongUris =
+                        playlistsStateList
+                            .filter { it.uri !in targetUris }
+                            .flatMap { playlist ->
+                                playlistManager.readPlaylist(playlist.uri).orEmpty()
+                            }.toSet()
 
-                        // Songs that were only hidden because of this playlist become
-                        // normal library songs again.
-                        showSongsInSongsTab(
-                            songsStateList.filter {
-                                it.contentUri.toString() in playlistSongUris
+                    val deletedPlaylists = mutableListOf<Playlist>()
+                    val deletedSongs = mutableListOf<Song>()
+                    val hiddenUris = hiddenSongUrisState
+
+                    for (target in targets) {
+                        val playlistSongUris =
+                            playlistManager.readPlaylist(target.uri)?.toSet() ?: emptySet()
+
+                        val songsToDelete =
+                            songsStateList.filter { song ->
+                                val uri = song.contentUri.toString()
+                                uri in playlistSongUris &&
+                                    uri in hiddenUris &&
+                                    uri !in otherPlaylistSongUris
+                            }
+
+                        for (song in songsToDelete) {
+                            val exists =
+                                try {
+                                    songManager.exists(song.contentUri)
+                                } catch (error: Exception) {
+                                    if (error is SecurityException) throw error
+                                    false
+                                }
+
+                            if (!exists) {
+                                deletedSongs.add(song)
+                                continue
+                            }
+
+                            if (songManager.deleteSong(song.contentUri) > 0) {
+                                deletedSongs.add(song)
+                            }
+                        }
+
+                        val rowsDeleted = playlistManager.deletePlaylist(target.uri)
+                        if (rowsDeleted > 0) {
+                            deletedPlaylists.add(target)
+                        }
+                    }
+
+                    sync {
+                        deletedPlaylists.forEach { playlistsStateList.remove(it) }
+                        deletedSongs.forEach { song ->
+                            songsStateList.removeAll { it.contentUri == song.contentUri }
+                            forgetHiddenSong(song)
+                        }
+                        onFinished(deletedPlaylists.size)
+                    }
+                },
+                onSecurityException = {
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(it) { success ->
+                                if (success) deletePlaylists(targets, onFinished)
                             },
                         )
                     }
                 },
-                onSecurityException = {
-                    filePermissionManager.setRequest(
-                        FilePermissionRequest(it) { success ->
-                            if (success) deletePlaylist(playlistFile)
-                        },
-                    )
-                },
             )
+        }
+    }
+
+    // cut =====================================================================
+
+    /**
+     * Trims [song] into `Documents/KurdTube/Cut` and returns the finished file. The
+     * callback runs on the main thread; a null result means the cut failed.
+     */
+    fun cutSong(
+        song: Song,
+        startMs: Long,
+        endMs: Long,
+        onProgress: (percent: Float) -> Unit,
+        onFinished: (CutResult?) -> Unit,
+    ) {
+        async {
+            var cutUri: Uri? = null
+            var source: android.os.ParcelFileDescriptor? = null
+
+            try {
+                filePermissionManager.handleSecurityException(
+                    f = {
+                        val suggestedName = songManager.sanitizeCutName(song.fileName)
+                        val uri =
+                            songManager.createCutFile(suggestedName)
+                                ?: throw IllegalStateException("could not create the cut file")
+                        cutUri = uri
+
+                        val openedSource =
+                            songManager.openSongForReading(song.contentUri)
+                                ?: throw IllegalStateException("could not read the song")
+                        source = openedSource
+
+                        val output =
+                            songManager.openCutForWriting(uri)
+                                ?: throw IllegalStateException("could not write the cut file")
+
+                        val converted =
+                            Mp3Converter.trim(
+                                source = openedSource,
+                                output = output,
+                                startMs = startMs,
+                                endMs = endMs,
+                                onProgress = { percent ->
+                                    sync { onProgress(percent.coerceIn(0f, 1f)) }
+                                },
+                            )
+
+                        if (!converted) throw IllegalStateException("the cut was empty")
+                        if (!songManager.publishCut(uri)) {
+                            throw IllegalStateException("could not publish the cut")
+                        }
+
+                        val path = songManager.getCutDisplayPath(uri)
+                        sync {
+                            onFinished(
+                                CutResult(
+                                    uri = uri,
+                                    displayPath = path,
+                                    suggestedName = suggestedName,
+                                ),
+                            )
+                        }
+                    },
+                    onSecurityException = {
+                        sync {
+                            filePermissionManager.setRequest(
+                                FilePermissionRequest(it) { success ->
+                                    if (success) {
+                                        cutSong(song, startMs, endMs, onProgress, onFinished)
+                                    }
+                                },
+                            )
+                        }
+                    },
+                )
+            } catch (error: Exception) {
+                LOG("cut failed: ${error.message}")
+                cutUri?.let { uri -> runCatching { songManager.deleteCut(uri) } }
+                sync { onFinished(null) }
+            } finally {
+                runCatching { source?.close() }
+            }
+        }
+    }
+
+    fun renameCut(
+        uri: Uri,
+        newName: String,
+        onFinished: (displayPath: String?) -> Unit,
+    ) {
+        async {
+            val sanitized = songManager.sanitizeCutName(newName)
+            val rows = songManager.renameCut(uri, sanitized)
+            val path =
+                if (rows > 0) {
+                    runCatching { songManager.getCutDisplayPath(uri) }.getOrNull()
+                } else {
+                    null
+                }
+            sync { onFinished(path) }
+        }
+    }
+
+    fun discardCut(uri: Uri) {
+        async {
+            runCatching { songManager.deleteCut(uri) }
         }
     }
 

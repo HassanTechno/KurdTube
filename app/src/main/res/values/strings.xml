@@ -11,6 +11,14 @@
     <string name="button_download">Download</string>
     <string name="button_download_playlist">Download playlist</string>
 
+    <string name="selection_start">Select</string>
+    <string name="selection_cancel">Cancel selection</string>
+    <string name="selection_select_all">All</string>
+    <string name="selection_delete">Delete</string>
+    <string name="selection_share">Share</string>
+    <string name="selection_move">Move to Songs</string>
+    <string name="share_chooser_title">Share with</string>
+
     <string name="playlists_tab_title">Playlists</string>
     <string name="playlists_button_create">Create Playlist</string>
     <string name="playlists_cover">Cover</string>
@@ -27,6 +35,7 @@
     <string name="player_next">Next</string>
     <string name="player_shuffle">Shuffle</string>
     <string name="player_repeat">Repeat</string>
+    <string name="player_cut">Cut song</string>
 
     <string name="dialog_permissions_title">Permission required</string>
     <string name="dialog_permissions_button_deny">Deny</string>
@@ -72,7 +81,17 @@
     <string name="notification_download_completed_text">%1$s was added to Downloads.</string>
     <string name="notification_download_cancel">Cancel</string>
 
+    <string name="notification_channel_update">App updates</string>
+    <string name="notification_channel_update_description">Notifies you when a new KurdTube version is available and where the downloaded APK is.</string>
+    <string name="update_notification_title">KurdTube update available</string>
+    <string name="update_notification_text">Version %1$s is available. Tap Download to open the update in your browser.</string>
+    <string name="update_install_notification_title">Finish the KurdTube update</string>
+    <string name="update_install_notification_text">When the browser has downloaded the APK, open it from Downloads and confirm the installation.</string>
+    <string name="update_install_notification_open">Open Downloads</string>
+
     <string name="dialog_share_download_title">Download video?</string>
+    <string name="dialog_share_playlist_title">Import shared playlist?</string>
+    <string name="dialog_share_playlist_description">The playlist link was received from outside KurdTube. Downloading adds all its songs and the playlist to your library.</string>
     <string name="dialog_button_cancel">Cancel</string>
     <string name="toast_share_no_youtube_link">No YouTube link found.</string>
 
@@ -81,6 +100,29 @@
     <string name="dialog_edit_song_button_save">Save</string>
     <string name="dialog_edit_song_label_title">Title</string>
     <string name="dialog_edit_song_label_artist">Artist</string>
+
+    <string name="dialog_delete_songs_title">Delete songs?</string>
+    <string name="dialog_delete_songs_description">%1$d song(s) will be deleted from the phone. This cannot be undone.</string>
+    <string name="dialog_delete_playlists_title">Delete playlists?</string>
+    <string name="dialog_delete_playlists_description">%1$d playlist(s) and their downloaded songs will be deleted from the phone. Songs that belong to another playlist are kept. This cannot be undone.</string>
+    <string name="dialog_move_songs_title">Move to Songs?</string>
+    <string name="dialog_move_songs_description">%1$d song(s) will leave this playlist and appear in the Songs tab. The files are not copied.</string>
+    <string name="toast_songs_deleted">%1$d song(s) deleted.</string>
+    <string name="toast_playlists_deleted">%1$d playlist(s) deleted.</string>
+    <string name="toast_songs_moved">%1$d song(s) moved to Songs.</string>
+
+    <string name="dialog_cut_title">Cut song</string>
+    <string name="dialog_cut_processing_title">Cutting song</string>
+    <string name="dialog_cut_name_title">Name the cut</string>
+    <string name="dialog_cut_saved_title">Cut saved</string>
+    <string name="dialog_cut_button_cut">Cut</string>
+    <string name="dialog_cut_button_save">Save name</string>
+    <string name="dialog_cut_button_discard">Discard</string>
+    <string name="dialog_cut_progress">Cutting… %1$d%%</string>
+    <string name="dialog_cut_saved">Saved to:\n%1$s</string>
+    <string name="dialog_cut_name_label">File name</string>
+    <string name="dialog_cut_failed">The selected part could not be cut. Choose a longer range and try again.</string>
+    <string name="dialog_button_done">Done</string>
 
     <string name="dialog_update_title">Update available</string>
     <string name="dialog_update_button_cancel">Later</string>
@@ -93,6 +135,8 @@
     <string name="dialog_update_download_failed">The update could not be downloaded.</string>
     <string name="dialog_update_checksum_failed">The downloaded file is damaged. Try again.</string>
     <string name="dialog_update_install_permission">Allow KurdTube to install this update, then return to the app.</string>
+    <string name="dialog_update_browser_hint">Download opens the signed APK in your phone browser. When the download finishes, open it from Downloads and confirm the installation.</string>
+    <string name="dialog_update_browser_unavailable">No browser app could be opened. Open the release page manually.</string>
 
     <string name="dialog_create_playlist_title">Create Playlist</string>
     <string name="dialog_create_playlist_button_create">Create</string>
@@ -139,7 +183,6 @@
 
     <string name="browser_error_title">YouTube did not open</string>
     <string name="browser_error_description">The page could not be loaded. Check your internet connection. If YouTube is restricted on your network, turn on a VPN or the public proxy and try again.</string>
-    <string name="browser_error_detail">%1$s (code %2$d)</string>
     <string name="browser_error_retry">Try again</string>
     <string name="browser_error_open_browser">Open in browser</string>
     <string name="browser_error_enable_proxy">Use public proxy</string>

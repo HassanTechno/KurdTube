@@ -1,6 +1,7 @@
 package com.techno.kurdtube.backend.download
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,7 +32,6 @@ import com.techno.kurdtube.backend.utils.LOG
  * progress and the "download complete" notifications.
  */
 class DownloadService : Service() {
-
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var lastNotificationTime = 0L
@@ -47,7 +47,11 @@ class DownloadService : Service() {
         acquireWakeLock()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelHandler?.invoke()
@@ -65,19 +69,20 @@ class DownloadService : Service() {
     }
 
     private fun showForeground() {
-        val notification = buildProgressNotification(
-            progressBytes = 0L,
-            totalBytes = 0L,
-            speedBytesPerSecond = 0L,
-            indeterminate = true
-        )
+        val notification =
+            buildProgressNotification(
+                progressBytes = 0L,
+                totalBytes = 0L,
+                speedBytesPerSecond = 0L,
+                indeterminate = true,
+            )
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     PROGRESS_NOTIFICATION_ID,
                     notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                 )
             } else {
                 startForeground(PROGRESS_NOTIFICATION_ID, notification)
@@ -90,7 +95,11 @@ class DownloadService : Service() {
     }
 
     /** Updates the progress notification, at most about once per second. */
-    fun updateProgress(progressBytes: Long, totalBytes: Long, speedBytesPerSecond: Long) {
+    fun updateProgress(
+        progressBytes: Long,
+        totalBytes: Long,
+        speedBytesPerSecond: Long,
+    ) {
         if (!foregroundStarted) return
 
         val now = System.currentTimeMillis()
@@ -102,8 +111,8 @@ class DownloadService : Service() {
                 progressBytes = progressBytes,
                 totalBytes = totalBytes,
                 speedBytesPerSecond = speedBytesPerSecond,
-                indeterminate = false
-            )
+                indeterminate = false,
+            ),
         )
     }
 
@@ -118,14 +127,16 @@ class DownloadService : Service() {
                 totalBytes = 0L,
                 speedBytesPerSecond = 0L,
                 indeterminate = true,
-                preparing = true
-            )
+                preparing = true,
+            ),
         )
     }
 
+    @SuppressLint("MissingPermission")
     private fun notifyProgress(notification: Notification) {
         runCatching {
-            NotificationManagerCompat.from(this)
+            NotificationManagerCompat
+                .from(this)
                 .notify(PROGRESS_NOTIFICATION_ID, notification)
         }.onFailure { error ->
             LOG("could not update the download notification: ${error.message}")
@@ -137,48 +148,58 @@ class DownloadService : Service() {
         totalBytes: Long,
         speedBytesPerSecond: Long,
         indeterminate: Boolean,
-        preparing: Boolean = false
+        preparing: Boolean = false,
     ): Notification {
-
         val localized = LocaleManager.wrap(this)
 
-        val percent = if (totalBytes > 0L) {
-            (progressBytes * 100L / totalBytes).toInt().coerceIn(0, 100)
-        } else {
-            0
-        }
+        val percent =
+            if (totalBytes > 0L) {
+                (progressBytes * 100L / totalBytes).toInt().coerceIn(0, 100)
+            } else {
+                0
+            }
 
-        val progressText = when {
-            preparing -> localized.getString(R.string.notification_download_preparing)
-            indeterminate || totalBytes <= 0L ->
-                localized.getString(R.string.notification_download_in_progress)
-            else -> localized.getString(
-                R.string.notification_download_progress_text,
-                percent,
-                progressBytes / 1_000_000f,
-                totalBytes / 1_000_000f
-            )
-        }
+        val progressText =
+            when {
+                preparing -> {
+                    localized.getString(R.string.notification_download_preparing)
+                }
 
-        val builder = NotificationCompat.Builder(this, PROGRESS_CHANNEL_ID)
-            .setSmallIcon(R.drawable.icon_download)
-            .setContentTitle(fileName.ifBlank { localized.getString(R.string.notification_download_title) })
-            .setContentText(progressText)
-            .setContentIntent(openAppPendingIntent(this))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setProgress(100, percent, indeterminate || totalBytes <= 0L)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                indeterminate || totalBytes <= 0L -> {
+                    localized.getString(R.string.notification_download_in_progress)
+                }
+
+                else -> {
+                    localized.getString(
+                        R.string.notification_download_progress_text,
+                        percent,
+                        progressBytes / 1_000_000f,
+                        totalBytes / 1_000_000f,
+                    )
+                }
+            }
+
+        val builder =
+            NotificationCompat
+                .Builder(this, PROGRESS_CHANNEL_ID)
+                .setSmallIcon(R.drawable.icon_download)
+                .setContentTitle(fileName.ifBlank { localized.getString(R.string.notification_download_title) })
+                .setContentText(progressText)
+                .setContentIntent(openAppPendingIntent(this))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setProgress(100, percent, indeterminate || totalBytes <= 0L)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 
         // The byte transfer can be cancelled, the MP3 conversion cannot.
         if (!preparing) {
             builder.addAction(
                 R.drawable.icon_download,
                 localized.getString(R.string.notification_download_cancel),
-                cancelPendingIntent(this)
+                cancelPendingIntent(this),
             )
         }
 
@@ -186,8 +207,8 @@ class DownloadService : Service() {
             builder.setSubText(
                 localized.getString(
                     R.string.dialog_download_speed,
-                    speedBytesPerSecond / 1_000_000f
-                )
+                    speedBytesPerSecond / 1_000_000f,
+                ),
             )
         }
 
@@ -197,13 +218,15 @@ class DownloadService : Service() {
     private fun acquireWakeLock() {
         try {
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = powerManager.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK,
-                WAKE_LOCK_TAG
-            ).apply {
-                setReferenceCounted(false)
-                acquire(WAKE_LOCK_TIMEOUT_MS)
-            }
+            wakeLock =
+                powerManager
+                    .newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        WAKE_LOCK_TAG,
+                    ).apply {
+                        setReferenceCounted(false)
+                        acquire(WAKE_LOCK_TIMEOUT_MS)
+                    }
         } catch (error: Throwable) {
             LOG("could not acquire the download wake lock: ${error.message}")
         }
@@ -230,7 +253,6 @@ class DownloadService : Service() {
     }
 
     companion object {
-
         const val ACTION_START = "com.techno.kurdtube.download.action.START"
         const val ACTION_CANCEL = "com.techno.kurdtube.download.action.CANCEL"
 
@@ -255,11 +277,15 @@ class DownloadService : Service() {
         @Volatile
         private var instance: DownloadService? = null
 
-        fun start(context: Context, fileName: String) {
-            val intent = Intent(context, DownloadService::class.java).apply {
-                action = ACTION_START
-                putExtra(EXTRA_FILE_NAME, fileName)
-            }
+        fun start(
+            context: Context,
+            fileName: String,
+        ) {
+            val intent =
+                Intent(context, DownloadService::class.java).apply {
+                    action = ACTION_START
+                    putExtra(EXTRA_FILE_NAME, fileName)
+                }
 
             runCatching {
                 ContextCompat.startForegroundService(context, intent)
@@ -268,7 +294,11 @@ class DownloadService : Service() {
             }
         }
 
-        fun updateProgress(progressBytes: Long, totalBytes: Long, speedBytesPerSecond: Long) {
+        fun updateProgress(
+            progressBytes: Long,
+            totalBytes: Long,
+            speedBytesPerSecond: Long,
+        ) {
             instance?.updateProgress(progressBytes, totalBytes, speedBytesPerSecond)
         }
 
@@ -277,7 +307,10 @@ class DownloadService : Service() {
         }
 
         /** Removes the progress notification and posts the completion notification. */
-        fun complete(context: Context, songTitle: String) {
+        fun complete(
+            context: Context,
+            songTitle: String,
+        ) {
             val service = instance
             if (service != null) {
                 service.removeForegroundNotification()
@@ -296,30 +329,38 @@ class DownloadService : Service() {
             service.stopSelf()
         }
 
-        private fun postCompletionNotification(context: Context, songTitle: String) {
+        @SuppressLint("MissingPermission")
+        private fun postCompletionNotification(
+            context: Context,
+            songTitle: String,
+        ) {
             if (!canPostNotifications(context)) return
 
             createNotificationChannels(context)
 
             val localized = LocaleManager.wrap(context)
-            val text = localized.getString(
-                R.string.notification_download_completed_text,
-                songTitle
-            )
+            val text =
+                localized.getString(
+                    R.string.notification_download_completed_text,
+                    songTitle,
+                )
 
-            val notification = NotificationCompat.Builder(context, COMPLETE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.icon_download)
-                .setContentTitle(localized.getString(R.string.notification_download_completed_title))
-                .setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(openAppPendingIntent(context))
-                .setAutoCancel(true)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .build()
+            val notification =
+                NotificationCompat
+                    .Builder(context, COMPLETE_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.icon_download)
+                    .setContentTitle(localized.getString(R.string.notification_download_completed_title))
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .setContentIntent(openAppPendingIntent(context))
+                    .setAutoCancel(true)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .build()
 
             runCatching {
-                NotificationManagerCompat.from(context)
+                NotificationManagerCompat
+                    .from(context)
                     .notify(COMPLETE_NOTIFICATION_ID, notification)
             }.onFailure { error ->
                 LOG("could not post the completion notification: ${error.message}")
@@ -331,7 +372,7 @@ class DownloadService : Service() {
 
             return ContextCompat.checkSelfPermission(
                 context,
-                Manifest.permission.POST_NOTIFICATIONS
+                Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
         }
 
@@ -341,61 +382,65 @@ class DownloadService : Service() {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             val localized = LocaleManager.wrap(context)
 
-            val progressChannel = NotificationChannel(
-                PROGRESS_CHANNEL_ID,
-                localized.getString(R.string.notification_channel_download_progress),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = localized.getString(
-                    R.string.notification_channel_download_progress_description
-                )
-                setShowBadge(false)
-            }
+            val progressChannel =
+                NotificationChannel(
+                    PROGRESS_CHANNEL_ID,
+                    localized.getString(R.string.notification_channel_download_progress),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description =
+                        localized.getString(
+                            R.string.notification_channel_download_progress_description,
+                        )
+                    setShowBadge(false)
+                }
 
-            val completeChannel = NotificationChannel(
-                COMPLETE_CHANNEL_ID,
-                localized.getString(R.string.notification_channel_download_complete),
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = localized.getString(
-                    R.string.notification_channel_download_complete_description
-                )
-            }
+            val completeChannel =
+                NotificationChannel(
+                    COMPLETE_CHANNEL_ID,
+                    localized.getString(R.string.notification_channel_download_complete),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description =
+                        localized.getString(
+                            R.string.notification_channel_download_complete_description,
+                        )
+                }
 
             manager.createNotificationChannel(progressChannel)
             manager.createNotificationChannel(completeChannel)
         }
 
         private fun openAppPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = Intent.ACTION_MAIN
-                addCategory(Intent.CATEGORY_LAUNCHER)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
+            val intent =
+                Intent(context, MainActivity::class.java).apply {
+                    action = Intent.ACTION_MAIN
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                }
 
             return PendingIntent.getActivity(
                 context,
                 REQUEST_OPEN_APP,
                 intent,
-                pendingIntentFlags()
+                pendingIntentFlags(),
             )
         }
 
         private fun cancelPendingIntent(context: Context): PendingIntent {
-            val intent = Intent(context, DownloadService::class.java).apply {
-                action = ACTION_CANCEL
-            }
+            val intent =
+                Intent(context, DownloadService::class.java).apply {
+                    action = ACTION_CANCEL
+                }
 
             return PendingIntent.getService(
                 context,
                 REQUEST_CANCEL,
                 intent,
-                pendingIntentFlags()
+                pendingIntentFlags(),
             )
         }
 
-        private fun pendingIntentFlags(): Int {
-            return PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        }
+        private fun pendingIntentFlags(): Int = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     }
 }

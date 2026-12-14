@@ -10,15 +10,17 @@ import com.techno.kurdtube.backend.mediastore.MediaStoreDirectory
 import com.techno.kurdtube.backend.mediastore.MediaStoreFile
 import com.techno.kurdtube.backend.mediastore.MediaStoreManager
 
-
-class PlaylistManager(context: Context, private val mediaStoreManager: MediaStoreManager) {
-
+class PlaylistManager(
+    context: Context,
+    private val mediaStoreManager: MediaStoreManager,
+) {
     private val playlistFileExtension = ".txt"
 
-    private val playlistsDirectory = MediaStoreDirectory(
-        Environment.DIRECTORY_DOCUMENTS,
-        context.getString(R.string.app_name).plus("/playlists")
-    )
+    private val playlistsDirectory =
+        MediaStoreDirectory(
+            Environment.DIRECTORY_DOCUMENTS,
+            context.getString(R.string.app_name).plus("/playlists"),
+        )
 
     private val filesCollection = getFilesCollection()
 
@@ -27,7 +29,7 @@ class PlaylistManager(context: Context, private val mediaStoreManager: MediaStor
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             } else {
-                MediaStore.Files.getContentUri("external") //MediaStore.VOLUME_EXTERNAL
+                MediaStore.Files.getContentUri("external") // MediaStore.VOLUME_EXTERNAL
             }
         return collection
     }
@@ -38,22 +40,25 @@ class PlaylistManager(context: Context, private val mediaStoreManager: MediaStor
     }
 
     fun getAllPlaylists(): List<Playlist> {
-        val files = mediaStoreManager.getFilesFromDirectory(
-            filesCollection,
-            playlistsDirectory,
-            listOf(playlistFileExtension)
-        )
+        val files =
+            mediaStoreManager.getFilesFromDirectory(
+                filesCollection,
+                playlistsDirectory,
+                listOf(playlistFileExtension),
+            )
         return files.map { file -> getPlaylistFromFile(file) }
     }
 
-    private fun getPlaylistFromFile(file: MediaStoreFile): Playlist {
-        return Playlist(file.uri, file.name.replace(playlistFileExtension, ""))
-    }
+    private fun getPlaylistFromFile(file: MediaStoreFile): Playlist = Playlist(file.uri, file.name.replace(playlistFileExtension, ""))
 
-    fun createPlaylist(name: String, files: List<String>): Uri? {
+    fun createPlaylist(
+        name: String,
+        files: List<String>,
+    ): Uri? {
         val fileName = name.plus(playlistFileExtension)
-        val uri = mediaStoreManager.createFile(fileName, filesCollection, playlistsDirectory)
-            ?: return null
+        val uri =
+            mediaStoreManager.createFile(fileName, filesCollection, playlistsDirectory)
+                ?: return null
         val outputStream = mediaStoreManager.openFileOutputStream(uri, "w") ?: return null
         val data = files.joinToString("\n").toByteArray()
         outputStream.use { out ->
@@ -69,8 +74,17 @@ class PlaylistManager(context: Context, private val mediaStoreManager: MediaStor
         }
     }
 
-    fun deletePlaylist(uri: Uri): Int {
-        return mediaStoreManager.deleteFile(uri)
+    /** Replaces the content of an existing playlist, e.g. after songs were moved out. */
+    fun writePlaylist(
+        uri: Uri,
+        files: List<String>,
+    ): Boolean {
+        val outputStream = mediaStoreManager.openFileOutputStream(uri, "wt") ?: return false
+        outputStream.use { out ->
+            out.write(files.joinToString("\n").toByteArray())
+        }
+        return true
     }
 
+    fun deletePlaylist(uri: Uri): Int = mediaStoreManager.deleteFile(uri)
 }

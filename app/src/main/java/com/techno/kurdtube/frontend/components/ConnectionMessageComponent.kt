@@ -1,5 +1,7 @@
 package com.techno.kurdtube.frontend.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -38,7 +41,6 @@ fun ConnectionMessageComponent(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    detail: String? = null,
     primaryAction: MessageAction? = null,
     secondaryAction: MessageAction? = null,
     tertiaryAction: MessageAction? = null,
@@ -78,18 +80,6 @@ fun ConnectionMessageComponent(
             )
         }
 
-        if (!detail.isNullOrBlank()) {
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-                modifier =
-                    Modifier
-                        .padding(top = 12.dp)
-                        .alpha(0.4f),
-            )
-        }
-
         primaryAction?.let { action ->
             Button(
                 onClick = action.onClick,
@@ -105,7 +95,18 @@ fun ConnectionMessageComponent(
         listOfNotNull(secondaryAction, tertiaryAction).forEach { action ->
             TextButton(
                 onClick = action.onClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .padding(top = 4.dp)
+                        .fillMaxWidth()
+                        .border(
+                            border =
+                                BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                ),
+                            shape = CircleShape,
+                        ),
             ) {
                 Text(text = action.text)
             }

@@ -76,6 +76,11 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Opens the update APK in the browser from the update notification. -->
+        <receiver
+            android:name=".backend.update.UpdateNotificationReceiver"
+            android:exported="false" />
+
         <!-- Keeps a download running in the foreground with a progress notification. -->
         <service
             android:name="com.techno.kurdtube.backend.download.DownloadService"

@@ -28,7 +28,16 @@ class SongManager(
             context.getString(R.string.app_name),
         )
 
+    /** Cuts are documents, not songs, so they never appear in the Songs tab. */
+    private val cutDirectory =
+        MediaStoreDirectory(
+            Environment.DIRECTORY_DOCUMENTS,
+            context.getString(R.string.app_name).plus("/Cut"),
+        )
+
     private val audioCollection = getAudioCollection()
+
+    private val filesCollection = getFilesCollection()
 
     private fun getAudioCollection(): Uri {
         val collection =
@@ -36,6 +45,16 @@ class SongManager(
                 MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             } else {
                 MediaStore.Audio.Media.getContentUri("external") // MediaStore.VOLUME_EXTERNAL
+            }
+        return collection
+    }
+
+    private fun getFilesCollection(): Uri {
+        val collection =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            } else {
+                MediaStore.Files.getContentUri("external") // MediaStore.VOLUME_EXTERNAL
             }
         return collection
     }
@@ -152,7 +171,76 @@ class SongManager(
 
     fun deleteSong(uri: Uri): Int = mediaStoreManager.deleteFile(uri)
 
+    // cut files ============================================================
+
+    /** Removes characters that MediaStore rejects and keeps the name readable. */
+    fun sanitizeCutName(name: String): String {
+        val withoutExtension =
+            songFileExtensions
+                .firstOrNull { name.endsWith(it, ignoreCase = true) }
+                ?.let { name.dropLast(it.length) }
+                ?: name
+
+        val cleaned =
+            withoutExtension
+                .replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+                .trimEnd('.')
+                .take(80)
+        return cleaned.ifBlank { "cut" }
+    }
+
+    /**
+     * Creates the target for a trimmed song in `Documents/KurdTube/Cut`. Documents are
+     * used on purpose: a file below `Music/KurdTube` would be listed as a normal song.
+     */
+    fun createCutFile(fileName: String): Uri? =
+        mediaStoreManager.createFile(
+            fileName.plus(MP3_EXTENSION),
+            filesCollection,
+            cutDirectory,
+            mapOf(MediaStore.MediaColumns.MIME_TYPE to MP3_MIME_TYPE),
+            isPending = true,
+        )
+
+    fun openCutForWriting(uri: Uri): OutputStream? = mediaStoreManager.openFileOutputStream(uri, "w")
+
+    fun publishCut(uri: Uri): Boolean = mediaStoreManager.setFilePending(uri, false) > 0
+
+    fun deleteCut(uri: Uri): Int = mediaStoreManager.deleteFile(uri)
+
+    fun renameCut(
+        uri: Uri,
+        newFileName: String,
+    ): Int =
+        mediaStoreManager.updateFile(
+            uri,
+            mapOf(MediaStore.MediaColumns.DISPLAY_NAME to newFileName.plus(MP3_EXTENSION)),
+        )
+
+    /** Absolute path shown to the user after a cut. */
+    fun getCutDisplayPath(uri: Uri): String {
+        val columns =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
+            } else {
+                arrayOf(MediaStore.MediaColumns.DATA)
+            }
+
+        val file = mediaStoreManager.getFileByUri(uri, columns)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val relativePath = file.columnValues[MediaStore.MediaColumns.RELATIVE_PATH].orEmpty()
+            java.io
+                .File(Environment.getExternalStorageDirectory(), relativePath + file.name)
+                .absolutePath
+        } else {
+            file.columnValues[MediaStore.MediaColumns.DATA] ?: file.name
+        }
+    }
+
     companion object {
         private const val MP3_EXTENSION = ".mp3"
+        private const val MP3_MIME_TYPE = "audio/mpeg"
     }
 }

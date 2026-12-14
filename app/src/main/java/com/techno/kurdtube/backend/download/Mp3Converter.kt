@@ -37,11 +37,57 @@ object Mp3Converter {
         output: OutputStream,
         shouldCancel: () -> Boolean = { false },
         onProgress: (percent: Float) -> Unit = {},
+    ): Boolean =
+        transcode(
+            source = source,
+            output = output,
+            startUs = 0L,
+            endUs = 0L,
+            shouldCancel = shouldCancel,
+            onProgress = onProgress,
+        )
+
+    /**
+     * Re-encodes only [startMs]..[endMs] of the source as an MP3. The decoder starts at the
+     * previous sync frame and the PCM frames outside the range are dropped, so the cut is
+     * accurate to a few milliseconds and works for MP3, M4A and WebM sources alike.
+     */
+    fun trim(
+        source: ParcelFileDescriptor,
+        output: OutputStream,
+        startMs: Long,
+        endMs: Long,
+        shouldCancel: () -> Boolean = { false },
+        onProgress: (percent: Float) -> Unit = {},
+    ): Boolean {
+        val startUs = startMs.coerceAtLeast(0L) * 1000L
+        val endUs = endMs.coerceAtLeast(0L) * 1000L
+        if (endUs <= startUs) throw IOException("the cut range is empty")
+
+        return transcode(
+            source = source,
+            output = output,
+            startUs = startUs,
+            endUs = endUs,
+            shouldCancel = shouldCancel,
+            onProgress = onProgress,
+        )
+    }
+
+    private fun transcode(
+        source: ParcelFileDescriptor,
+        output: OutputStream,
+        startUs: Long,
+        endUs: Long,
+        shouldCancel: () -> Boolean,
+        onProgress: (percent: Float) -> Unit,
     ): Boolean {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         var encoder: AndroidLame? = null
         val sink = BufferedOutputStream(output, OUTPUT_BUFFER_SIZE)
+        val rangeStartUs = startUs.coerceAtLeast(0L)
+        val rangeEndUs = if (endUs > rangeStartUs) endUs else 0L
 
         try {
             extractor.setDataSource(source.fileDescriptor)
@@ -79,6 +125,10 @@ object Mp3Converter {
                     .coerceIn(1, 2)
             var sampleRate = intOr(inputFormat, MediaFormat.KEY_SAMPLE_RATE, 44100)
 
+            if (rangeStartUs > 0L) {
+                extractor.seekTo(rangeStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
+
             decoder = MediaCodec.createDecoderByType(inputMime)
             decoder.configure(inputFormat, null, null, 0)
             decoder.start()
@@ -102,7 +152,11 @@ object Mp3Converter {
                                 -1
                             }
 
-                        if (size < 0) {
+                        val sampleTime = extractor.sampleTime
+                        val reachedEnd =
+                            rangeEndUs > 0L && sampleTime >= 0L && sampleTime >= rangeEndUs
+
+                        if (size < 0 || reachedEnd) {
                             decoder.queueInputBuffer(
                                 inputIndex,
                                 0,
@@ -116,7 +170,7 @@ object Mp3Converter {
                                 inputIndex,
                                 0,
                                 size,
-                                extractor.sampleTime,
+                                sampleTime,
                                 0,
                             )
                             extractor.advance()
@@ -169,16 +223,51 @@ object Mp3Converter {
                                     .get(pcm)
 
                                 val frames = pcm.size / channels
+                                val frameDurationUs =
+                                    if (sampleRate > 0) 1_000_000.0 / sampleRate else 0.0
+                                val bufferStartUs = bufferInfo.presentationTimeUs
+                                val bufferEndUs =
+                                    bufferStartUs +
+                                        (frames * frameDurationUs).toLong()
 
-                                if (frames > 0) {
+                                var firstFrame = 0
+                                var lastFrame = frames
+
+                                if (rangeStartUs > 0L && bufferStartUs < rangeStartUs) {
+                                    firstFrame =
+                                        Math
+                                            .ceil(
+                                                (rangeStartUs - bufferStartUs) / frameDurationUs,
+                                            ).toInt()
+                                            .coerceIn(0, frames)
+                                }
+
+                                if (rangeEndUs > 0L && bufferEndUs > rangeEndUs) {
+                                    lastFrame =
+                                        Math
+                                            .floor(
+                                                (rangeEndUs - bufferStartUs) / frameDurationUs,
+                                            ).toInt()
+                                            .coerceIn(0, frames)
+                                }
+
+                                val outputFrames = lastFrame - firstFrame
+                                if (outputFrames > 0) {
+                                    val startSample = firstFrame * channels
+                                    val endSample = lastFrame * channels
+                                    val outputPcm =
+                                        if (firstFrame == 0 && lastFrame == frames) {
+                                            pcm
+                                        } else {
+                                            pcm.copyOfRange(startSample, endSample)
+                                        }
+
                                     val mp3Buffer =
-                                        ByteArray(
-                                            MP3_BUFFER_HEADROOM + frames * 5 / 4,
-                                        )
+                                        ByteArray(MP3_BUFFER_HEADROOM + outputFrames * 5 / 4)
                                     val encoded =
                                         encoder!!.encodeBufferInterLeaved(
-                                            pcm,
-                                            frames,
+                                            outputPcm,
+                                            outputFrames,
                                             mp3Buffer,
                                         )
 
@@ -188,17 +277,28 @@ object Mp3Converter {
 
                                     if (encoded > 0) sink.write(mp3Buffer, 0, encoded)
                                 }
+
+                                when {
+                                    rangeEndUs > rangeStartUs -> {
+                                        val percent =
+                                            (bufferEndUs - rangeStartUs).toFloat() /
+                                                (rangeEndUs - rangeStartUs)
+                                        onProgress(percent.coerceIn(0f, 1f))
+                                    }
+
+                                    durationUs > 0L -> {
+                                        val percent =
+                                            bufferInfo.presentationTimeUs.toFloat() /
+                                                durationUs
+                                        onProgress(percent.coerceIn(0f, 1f))
+                                    }
+                                }
                             }
 
-                            if (durationUs > 0L) {
-                                val percent =
-                                    bufferInfo.presentationTimeUs.toFloat() /
-                                        durationUs
-                                onProgress(percent.coerceIn(0f, 1f))
-                            }
+                            decoder.releaseOutputBuffer(outputIndex, false)
+                        } else {
+                            decoder.releaseOutputBuffer(outputIndex, false)
                         }
-
-                        decoder.releaseOutputBuffer(outputIndex, false)
 
                         val endOfStream =
                             bufferInfo.flags and

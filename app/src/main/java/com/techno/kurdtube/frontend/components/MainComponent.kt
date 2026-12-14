@@ -13,11 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.MainViewModel
 import com.techno.kurdtube.R
+import com.techno.kurdtube.backend.download.PlaylistStage
 import com.techno.kurdtube.backend.library.Playlist
+import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.screen.Screen
 import com.techno.kurdtube.backend.setting.Setting
 import com.techno.kurdtube.backend.theme.ThemeManager
@@ -42,18 +45,46 @@ fun MainComponent(
     val filePermissionManager = viewModel.libraryManager.filePermissionManager
     val downloadState = downloadManager.getDownloadState()
     val shareDownloadPrompt = viewModel.shareDownloadPrompt
+    val sharePlaylistPrompt = viewModel.sharePlaylistPrompt
 
-    // A pending name is only shown while the download/preparation runs. The
-    // playlist resolution uses the playlist title as the current file name, so it
-    // must not appear as a pending song.
+    // While a playlist is resolved/downloaded/created, its songs belong to the
+    // pending playlist row. Showing them in the Songs tab as well would duplicate
+    // every entry and make the list jump between songs.
+    val isPlaylistDownload =
+        downloadState.playlistStage != PlaylistStage.NONE ||
+            downloadState.playlistName.isNotBlank()
     val pendingSongName =
         downloadState.fileName
             .takeIf {
-                (downloadState.active || downloadState.processing) &&
+                !isPlaylistDownload &&
+                    (downloadState.active || downloadState.processing) &&
                     it.isNotBlank() &&
                     it != downloadState.playlistName
             }
-    val pendingPlaylistName = downloadState.playlistName.takeIf { it.isNotBlank() }
+    val pendingPlaylist =
+        if (isPlaylistDownload) {
+            PendingPlaylistUi(
+                name = downloadState.playlistName.ifBlank { downloadState.fileName },
+                progress = downloadState.playlistOverallProgress,
+                songs =
+                    downloadState.playlistItems.mapIndexed { index, item ->
+                        PendingPlaylistSongUi(
+                            title = item.title,
+                            progress = downloadState.playlistItemProgress(index),
+                        )
+                    },
+            )
+        } else {
+            null
+        }
+
+    // batch/share/cut dialog state
+    var songsToDelete by remember { mutableStateOf(null as List<Song>?) }
+    var playlistToUpdateForDelete by remember { mutableStateOf(null as Playlist?) }
+    var playlistsToDelete by remember { mutableStateOf(null as List<Playlist>?) }
+    var songsToMove by remember {
+        mutableStateOf(null as Pair<Playlist, List<Song>>?)
+    }
 
     val currentScreen = screenManager.getScreen()
 
@@ -161,7 +192,7 @@ fun MainComponent(
                                             viewModel.hasFoundPlaylistInfo() &&
                                                 !downloadState.active &&
                                                 !downloadState.processing &&
-                                                downloadState.playlistName.isBlank(),
+                                                !isPlaylistDownload,
                                         onClick = {
                                             viewModel.startPlaylistDownload()
                                         },
@@ -173,7 +204,7 @@ fun MainComponent(
                                             viewModel.hasFoundDownloadInfo() &&
                                                 !downloadState.active &&
                                                 !downloadState.processing &&
-                                                downloadState.playlistName.isBlank(),
+                                                !isPlaylistDownload,
                                         onClick = {
                                             viewModel.startDownload()
                                         },
@@ -202,6 +233,7 @@ fun MainComponent(
                                             songs = libraryManager.getSongs(),
                                             playingSong = playerManager.getPlayerState().currentSong,
                                             pendingSongName = pendingSongName,
+                                            pendingSongProgress = downloadState.progressPercent,
                                             onClickSong = { song ->
                                                 playerManager.play(
                                                     songList = libraryManager.getSongs(),
@@ -212,6 +244,13 @@ fun MainComponent(
                                             },
                                             onLongClickSong = { song ->
                                                 libraryManager.openEditSongDialog(song)
+                                            },
+                                            onDeleteSelected = { songs ->
+                                                playlistToUpdateForDelete = null
+                                                songsToDelete = songs
+                                            },
+                                            onShareSelected = { songs ->
+                                                viewModel.shareSongs(songs)
                                             },
                                             onClickShufflePlay = {
                                                 playerManager.play(
@@ -231,7 +270,7 @@ fun MainComponent(
                                                 playlists = libraryManager.getPlaylists(),
                                                 selectedPlaylist = selectedPlaylist,
                                                 playingSong = playerManager.getPlayerState().currentSong,
-                                                pendingPlaylistName = pendingPlaylistName,
+                                                pendingPlaylist = pendingPlaylist,
                                                 onClickPlaylist = { playlistFile ->
                                                     libraryManager.loadPlaylistSongs(playlistFile) {
                                                         playlistFile.songs = it
@@ -254,11 +293,10 @@ fun MainComponent(
                                                     )
                                                     screenManager.openScreen(Screen.PLAYER)
                                                 },
-                                                onLongClickSong = {
+                                                onLongClickSong = { song ->
                                                     val playlist =
                                                         selectedPlaylist ?: return@PlaylistsComponent
-                                                    selectedPlaylistState = null
-                                                    libraryManager.openEditPlaylistDialog(playlist)
+                                                    songsToMove = playlist to listOf(song)
                                                 },
                                                 onClickShufflePlay = {
                                                     playerManager.play(
@@ -271,6 +309,21 @@ fun MainComponent(
                                                 },
                                                 onClickBack = {
                                                     selectedPlaylistState = null
+                                                },
+                                                onDeleteSelectedPlaylists = { playlists ->
+                                                    playlistsToDelete = playlists
+                                                },
+                                                onDeleteSelectedSongs = { songs ->
+                                                    playlistToUpdateForDelete = selectedPlaylist
+                                                    songsToDelete = songs
+                                                },
+                                                onShareSelectedSongs = { songs ->
+                                                    viewModel.shareSongs(songs)
+                                                },
+                                                onMoveSelectedSongs = { songs ->
+                                                    val playlist =
+                                                        selectedPlaylist ?: return@PlaylistsComponent
+                                                    songsToMove = playlist to songs
                                                 },
                                             )
                                         }
@@ -285,6 +338,16 @@ fun MainComponent(
                                 state = playerManager.getPlayerState(),
                                 onClick = { action, args ->
                                     playerManager.handlePlayerAction(action, args)
+                                },
+                                onCut = {
+                                    val playerState = playerManager.getPlayerState()
+                                    val song = playerState.currentSong
+                                    if (song != null) {
+                                        viewModel.openCutDialog(
+                                            song = song,
+                                            durationMs = playerState.duration,
+                                        )
+                                    }
                                 },
                             )
                         }
@@ -314,7 +377,6 @@ fun MainComponent(
             // dialogs
 
             val update = updateManager.isUpdateAvailable()
-            val updateDownloadState = updateManager.getDownloadState()
             val missingPermission = appPermissionManager.getMissingPermission()
             val filePermissionRequest = filePermissionManager.getRequest()
             val editSong = libraryManager.getEditSong()
@@ -324,15 +386,12 @@ fun MainComponent(
                 update != null -> {
                     UpdateDialogComponent(
                         update = update,
-                        downloadState = updateDownloadState,
                         onCancel = {
                             updateManager.hideUpdate()
                         },
                         onDownload = {
                             updateManager.downloadUpdate(update)
-                        },
-                        onInstall = {
-                            updateManager.installUpdate()
+                            updateManager.hideUpdate()
                         },
                         onOpen = {
                             updateManager.hideUpdate()
@@ -402,6 +461,158 @@ fun MainComponent(
                             text = shareDownloadPrompt.videoTitle,
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                sharePlaylistPrompt != null -> {
+                    DialogComponent(
+                        titleId = R.string.dialog_share_playlist_title,
+                        iconId = R.drawable.icon_playlist,
+                        buttons =
+                            listOf(
+                                DialogButton(
+                                    textId = R.string.button_download_playlist,
+                                    onClick = { viewModel.startSharedPlaylistDownload() },
+                                    enabled = !downloadState.active && !downloadState.processing,
+                                ),
+                                DialogButton(
+                                    textId = R.string.dialog_button_cancel,
+                                    onClick = { viewModel.clearSharePlaylistPrompt() },
+                                ),
+                            ),
+                        onDismiss = { viewModel.clearSharePlaylistPrompt() },
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.dialog_share_playlist_description),
+                            maxLines = 4,
+                        )
+                    }
+                }
+
+                viewModel.cutState != null -> {
+                    CutDialogComponent(
+                        state = viewModel.cutState!!,
+                        onCut = { startMs, endMs ->
+                            viewModel.startCut(startMs = startMs, endMs = endMs)
+                        },
+                        onRename = { name -> viewModel.renameCut(name) },
+                        onDone = { viewModel.dismissCutAfterSave() },
+                        onDismiss = { viewModel.closeCutDialog() },
+                    )
+                }
+
+                songsToDelete != null -> {
+                    val songs = songsToDelete.orEmpty()
+                    DialogComponent(
+                        titleId = R.string.dialog_delete_songs_title,
+                        iconId = R.drawable.icon_delete,
+                        buttons =
+                            listOf(
+                                DialogButton(
+                                    textId = R.string.selection_delete,
+                                    onClick = {
+                                        libraryManager.deleteSongs(
+                                            songs = songs,
+                                            playlistToUpdate = playlistToUpdateForDelete,
+                                        ) { count ->
+                                            viewModel.showToast(R.string.toast_songs_deleted, count)
+                                        }
+                                        songsToDelete = null
+                                        playlistToUpdateForDelete = null
+                                    },
+                                ),
+                                DialogButton(
+                                    textId = R.string.dialog_button_cancel,
+                                    onClick = {
+                                        songsToDelete = null
+                                        playlistToUpdateForDelete = null
+                                    },
+                                ),
+                            ),
+                        onDismiss = {
+                            songsToDelete = null
+                            playlistToUpdateForDelete = null
+                        },
+                    ) {
+                        Text(
+                            text =
+                                stringResource(
+                                    id = R.string.dialog_delete_songs_description,
+                                    songs.size,
+                                ),
+                        )
+                    }
+                }
+
+                playlistsToDelete != null -> {
+                    val playlists = playlistsToDelete.orEmpty()
+                    DialogComponent(
+                        titleId = R.string.dialog_delete_playlists_title,
+                        iconId = R.drawable.icon_delete,
+                        buttons =
+                            listOf(
+                                DialogButton(
+                                    textId = R.string.selection_delete,
+                                    onClick = {
+                                        libraryManager.deletePlaylists(playlists) { count ->
+                                            viewModel.showToast(
+                                                R.string.toast_playlists_deleted,
+                                                count,
+                                            )
+                                        }
+                                        playlistsToDelete = null
+                                    },
+                                ),
+                                DialogButton(
+                                    textId = R.string.dialog_button_cancel,
+                                    onClick = { playlistsToDelete = null },
+                                ),
+                            ),
+                        onDismiss = { playlistsToDelete = null },
+                    ) {
+                        Text(
+                            text =
+                                stringResource(
+                                    id = R.string.dialog_delete_playlists_description,
+                                    playlists.size,
+                                ),
+                        )
+                    }
+                }
+
+                songsToMove != null -> {
+                    val (playlist, songs) = songsToMove!!
+                    DialogComponent(
+                        titleId = R.string.dialog_move_songs_title,
+                        iconId = R.drawable.icon_move,
+                        buttons =
+                            listOf(
+                                DialogButton(
+                                    textId = R.string.selection_move,
+                                    onClick = {
+                                        libraryManager.moveSongsToSongs(playlist, songs) {
+                                            viewModel.showToast(
+                                                R.string.toast_songs_moved,
+                                                songs.size,
+                                            )
+                                        }
+                                        songsToMove = null
+                                    },
+                                ),
+                                DialogButton(
+                                    textId = R.string.dialog_button_cancel,
+                                    onClick = { songsToMove = null },
+                                ),
+                            ),
+                        onDismiss = { songsToMove = null },
+                    ) {
+                        Text(
+                            text =
+                                stringResource(
+                                    id = R.string.dialog_move_songs_description,
+                                    songs.size,
+                                ),
                         )
                     }
                 }

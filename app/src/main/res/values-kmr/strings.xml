@@ -8,6 +8,14 @@
     <string name="button_download">Daxîne</string>
     <string name="button_download_playlist">Lîsteya lêdanê daxîne</string>
 
+    <string name="selection_start">Hilbijêre</string>
+    <string name="selection_cancel">Hilbijartinê betal bike</string>
+    <string name="selection_select_all">Hemû</string>
+    <string name="selection_delete">Jê bibe</string>
+    <string name="selection_share">Parve bike</string>
+    <string name="selection_move">Biguhezîne Stranan</string>
+    <string name="share_chooser_title">Parve bike bi</string>
+
     <string name="playlists_tab_title">Lîsteyên lêdanê</string>
     <string name="playlists_button_create">Lîsteya lêdanê çêbike</string>
     <string name="playlists_cover">Berg</string>
@@ -24,6 +32,7 @@
     <string name="player_next">Pêşve</string>
     <string name="player_shuffle">Tevlihev</string>
     <string name="player_repeat">Dubare</string>
+    <string name="player_cut">Stranê bibire</string>
 
     <string name="dialog_permissions_title">Destûr pêwîst e</string>
     <string name="dialog_permissions_button_deny">Red bike</string>
@@ -69,7 +78,17 @@
     <string name="notification_download_completed_text">%1$s li Daxistinê hate zêdekirin.</string>
     <string name="notification_download_cancel">Betal bike</string>
 
+    <string name="notification_channel_update">Nûvekirinên sepanê</string>
+    <string name="notification_channel_update_description">Dema guhertoyeke nû ya KurdTube hebe û APK li ku hatiye daxistin agahdarî dide te.</string>
+    <string name="update_notification_title">Nûvekirina KurdTube heye</string>
+    <string name="update_notification_text">Guherto %1$s heye. Ji bo vekirina nûvekirinê di gerokê de li Daxîne bikirtîne.</string>
+    <string name="update_install_notification_title">Nûvekirina KurdTube temam bike</string>
+    <string name="update_install_notification_text">Dema gerok APK daxist, wê ji Daxistinê veke û sazkirinê piştrast bike.</string>
+    <string name="update_install_notification_open">Daxistinan veke</string>
+
     <string name="dialog_share_download_title">Vîdyo bê daxistin?</string>
+    <string name="dialog_share_playlist_title">Lîsteya lêdanê ya parvekirî were împortkirin?</string>
+    <string name="dialog_share_playlist_description">Girêdana lîsteya lêdanê ji derveyî KurdTube hat wergirtin. Daxistin hemû stranan û lîsteyê li pirtûkxaneya te zêde dike.</string>
     <string name="dialog_button_cancel">Betal bike</string>
     <string name="toast_share_no_youtube_link">Girêdana YouTube nehat dîtin.</string>
 
@@ -78,6 +97,29 @@
     <string name="dialog_edit_song_button_save">Tomar bike</string>
     <string name="dialog_edit_song_label_title">Nav</string>
     <string name="dialog_edit_song_label_artist">Hunermend</string>
+
+    <string name="dialog_delete_songs_title">Stran bêne jêbirin?</string>
+    <string name="dialog_delete_songs_description">%1$d stran dê ji telefona te bêne jêbirin. Ev nayê vegerandin.</string>
+    <string name="dialog_delete_playlists_title">Lîsteyên lêdanê bêne jêbirin?</string>
+    <string name="dialog_delete_playlists_description">%1$d lîsteya lêdanê û stranên wê yên daxistî dê ji telefona te bêne jêbirin. Stranên di lîsteyeke din de ne dimînin. Ev nayê vegerandin.</string>
+    <string name="dialog_move_songs_title">Biguhezîne Stranan?</string>
+    <string name="dialog_move_songs_description">%1$d stran dê ji vê lîsteyê derkevin û di beşa Stranan de xuya bibin. Pel nayêne kopîkirin.</string>
+    <string name="toast_songs_deleted">%1$d stran hatin jêbirin.</string>
+    <string name="toast_playlists_deleted">%1$d lîsteya lêdanê hatin jêbirin.</string>
+    <string name="toast_songs_moved">%1$d stran hatin guheztin bo Stranan.</string>
+
+    <string name="dialog_cut_title">Stranê bibire</string>
+    <string name="dialog_cut_processing_title">Stran tê birîn</string>
+    <string name="dialog_cut_name_title">Navê birînê</string>
+    <string name="dialog_cut_saved_title">Birîn hat tomar kirin</string>
+    <string name="dialog_cut_button_cut">Bibire</string>
+    <string name="dialog_cut_button_save">Navê tomar bike</string>
+    <string name="dialog_cut_button_discard">Avêtin</string>
+    <string name="dialog_cut_progress">Tê birîn… %1$d%%</string>
+    <string name="dialog_cut_saved">Hat tomar kirin li:\n%1$s</string>
+    <string name="dialog_cut_name_label">Navê pelê</string>
+    <string name="dialog_cut_failed">Beşa hilbijartî nehat birîn. Navbereke dirêjtir hilbijêre û dîsa biceribîne.</string>
+    <string name="dialog_button_done">Temam</string>
 
     <string name="dialog_update_title">Nûvekirin heye</string>
     <string name="dialog_update_button_cancel">Paşê</string>
@@ -90,6 +132,8 @@
     <string name="dialog_update_download_failed">Nûvekirin nehat daxistin.</string>
     <string name="dialog_update_checksum_failed">Pela hatî daxistin xera ye. Dîsa biceribîne.</string>
     <string name="dialog_update_install_permission">Destûrê bide KurdTube ku vê nûvekirinê saz bike, paşê vegere sepanê.</string>
+    <string name="dialog_update_browser_hint">Daxîne APKya îmzekirî di geroka telefona te de vedike. Dema daxistin qediya, wê ji Daxistinê veke û sazkirinê piştrast bike.</string>
+    <string name="dialog_update_browser_unavailable">Ti gerok nehat vekirin. Rûpela guhertoyan bi destan veke.</string>
 
     <string name="dialog_create_playlist_title">Lîsteya lêdanê çêbike</string>
     <string name="dialog_create_playlist_button_create">Çêbike</string>
@@ -136,7 +180,6 @@
 
     <string name="browser_error_title">YouTube venebû</string>
     <string name="browser_error_description">Rûpel nehat barkirin. Girêdana înternetê kontrol bike. Heke YouTube li torê te sînordar e, VPN an proksiya giştî veke û dîsa biceribîne.</string>
-    <string name="browser_error_detail">%1$s (kod %2$d)</string>
     <string name="browser_error_retry">Dîsa biceribîne</string>
     <string name="browser_error_open_browser">Di gerokê de veke</string>
     <string name="browser_error_enable_proxy">Proksiya giştî bikar bîne</string>

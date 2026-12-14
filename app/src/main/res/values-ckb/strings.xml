@@ -8,6 +8,14 @@
     <string name="button_download">داگرتن</string>
     <string name="button_download_playlist">لیستی لێدان دابگرە</string>
 
+    <string name="selection_start">هەڵبژاردن</string>
+    <string name="selection_cancel">پاشگەزبوونەوە لە هەڵبژاردن</string>
+    <string name="selection_select_all">هەموو</string>
+    <string name="selection_delete">سڕینەوە</string>
+    <string name="selection_share">هاوبەشکردن</string>
+    <string name="selection_move">گوازتنەوە بۆ گۆرانییەکان</string>
+    <string name="share_chooser_title">هاوبەشکردن لەگەڵ</string>
+
     <string name="playlists_tab_title">لیستەکانی لێدان</string>
     <string name="playlists_button_create">دروستکردنی لیستی لێدان</string>
     <string name="playlists_cover">بەرگ</string>
@@ -24,6 +32,7 @@
     <string name="player_next">دوایی</string>
     <string name="player_shuffle">تێکەڵکردن</string>
     <string name="player_repeat">دووبارەکردنەوە</string>
+    <string name="player_cut">بڕینی گۆرانی</string>
 
     <string name="dialog_permissions_title">مۆڵەت پێویستە</string>
     <string name="dialog_permissions_button_deny">ڕەتکردنەوە</string>
@@ -61,6 +70,14 @@
     <string name="notification_download_completed_title">داگرتن تەواو بوو</string>
     <string name="notification_download_completed_text">%1$s زیادکرا بۆ داگرتنەکان.</string>
     <string name="notification_download_cancel">پاشگەزبوون</string>
+
+    <string name="notification_channel_update">نوێکردنەوەکانی بەرنامە</string>
+    <string name="notification_channel_update_description">ئاگادارت دەکاتەوە کاتێک وەشانێکی نوێی KurdTube بەردەستە و فایلی APK لە کوێ دایگیرساوە.</string>
+    <string name="update_notification_title">نوێکردنەوەی KurdTube بەردەستە</string>
+    <string name="update_notification_text">وەشانی %1$s بەردەستە. کلیک لە داگرتن بکە بۆ کردنەوەی لە وێبگەڕی مۆبایلەکەت.</string>
+    <string name="update_install_notification_title">نوێکردنەوەی KurdTube تەواو بکە</string>
+    <string name="update_install_notification_text">کاتێک وێبگەڕ APKی داگرت، لە داگرتنەکان بیکەرەوە و دامەزراندنەکە پشتڕاست بکەرەوە.</string>
+    <string name="update_install_notification_open">کردنەوەی داگرتنەکان</string>
     <string name="toast_download_unavailable">ئەم ڤیدیۆیە بۆ داگرتن ئامادە نەبوو. ڤی پی ئێن یان تۆڕ بگۆڕە یان ڤیدیۆیەکی تر تاقی بکەرەوە.</string>
     <string name="toast_playlist_unavailable">نەتوانرا ئەم لیستی لێدانە باربکرێت. ڤی پی ئێن یان تۆڕەکەت بگۆڕە یان لیستێکی لێدانی تر تاقی بکەرەوە.</string>
     <string name="toast_playlist_download_completed">لیستی لێدان زیادکرا بۆ داگرتنەکان.</string>
@@ -70,6 +87,8 @@
     <string name="dialog_download_preparing">ئامادە دەکرێت…</string>
 
     <string name="dialog_share_download_title">داگرتنی ڤیدیۆ؟</string>
+    <string name="dialog_share_playlist_title">لیستی لێدانی هاوبەش بهێنرێت؟</string>
+    <string name="dialog_share_playlist_description">لینکی لیستی لێدان لە دەرەوەی KurdTube وەرگیراوە. داگرتن هەموو گۆرانییەکانی و لیستی لێدانەکە زیاد دەکات بۆ کتێبخانەکەت.</string>
     <string name="dialog_button_cancel">پاشگەزبوونەوە</string>
     <string name="toast_share_no_youtube_link">لینکی یوتیوب نەدۆزرایەوە.</string>
 
@@ -78,6 +97,29 @@
     <string name="dialog_edit_song_button_save">پاشەکەوتکردن</string>
     <string name="dialog_edit_song_label_title">ناونیشان</string>
     <string name="dialog_edit_song_label_artist">هونەرمەند</string>
+
+    <string name="dialog_delete_songs_title">گۆرانییەکان بسڕدرێنەوە؟</string>
+    <string name="dialog_delete_songs_description">%1$d گۆرانی لە مۆبایلەکە دەسڕدرێنەوە. ئەم کردارە ناگەڕێتەوە.</string>
+    <string name="dialog_delete_playlists_title">لیستەکانی لێدان بسڕدرێنەوە؟</string>
+    <string name="dialog_delete_playlists_description">%1$d لیستی لێدان و گۆرانییە داگیراوەکانیان لە مۆبایلەکە دەسڕدرێنەوە. ئەو گۆرانییانەی سەر بە لیستێکی ترن دەمێننەوە. ئەم کردارە ناگەڕێتەوە.</string>
+    <string name="dialog_move_songs_title">گوازتنەوە بۆ گۆرانییەکان؟</string>
+    <string name="dialog_move_songs_description">%1$d گۆرانی لەم لیستی لێدانە دەردەچێت و لە بەشی گۆرانییەکان دەردەکەوێت. فایلەکان کۆپی نابن.</string>
+    <string name="toast_songs_deleted">%1$d گۆرانی سڕایەوە.</string>
+    <string name="toast_playlists_deleted">%1$d لیستی لێدان سڕایەوە.</string>
+    <string name="toast_songs_moved">%1$d گۆرانی گوازرایەوە بۆ گۆرانییەکان.</string>
+
+    <string name="dialog_cut_title">بڕینی گۆرانی</string>
+    <string name="dialog_cut_processing_title">گۆرانی دەبڕدرێت</string>
+    <string name="dialog_cut_name_title">ناونانکردنی بڕین</string>
+    <string name="dialog_cut_saved_title">بڕین پاشەکەوت کرا</string>
+    <string name="dialog_cut_button_cut">بڕین</string>
+    <string name="dialog_cut_button_save">پاشەکەوتکردنی ناو</string>
+    <string name="dialog_cut_button_discard">فڕێدان</string>
+    <string name="dialog_cut_progress">دەبڕدرێت… %1$d%%</string>
+    <string name="dialog_cut_saved">پاشەکەوت کرا لە:\n%1$s</string>
+    <string name="dialog_cut_name_label">ناوی فایل</string>
+    <string name="dialog_cut_failed">بەشی هەڵبژێردراو نەتوانرا ببڕدرێت. مەودایەکی درێژتر هەڵبژێرە و دووبارە هەوڵ بدەرەوە.</string>
+    <string name="dialog_button_done">تەواو</string>
 
     <string name="dialog_update_title">نوێکردنەوە بەردەستە</string>
     <string name="dialog_update_button_cancel">دواتر</string>
@@ -90,6 +132,8 @@
     <string name="dialog_update_download_failed">نوێکردنەوەکە نەتوانرا دابگیرێت.</string>
     <string name="dialog_update_checksum_failed">فایلی داگیراو تێکچووە. دووبارە هەوڵ بدە.</string>
     <string name="dialog_update_install_permission">ڕێگە بە KurdTube بدە ئەم نوێکردنەوەیە دابمەزرێنێت، پاشان بگەڕێوە بۆ بەرنامەکە.</string>
+    <string name="dialog_update_browser_hint">داگرتن APKی واژووکراو لە وێبگەڕی مۆبایلەکەت دەکاتەوە. کاتێک داگرتن تەواو بوو، لە داگرتنەکان بیکەرەوە و دامەزراندنەکە پشتڕاست بکەرەوە.</string>
+    <string name="dialog_update_browser_unavailable">هیچ وێبگەڕێک نەکرایەوە. لاپەڕەی وەشانەکان بە دەستی بکەرەوە.</string>
 
     <string name="dialog_create_playlist_title">دروستکردنی لیستی لێدان</string>
     <string name="dialog_create_playlist_button_create">دروستکردن</string>
@@ -152,7 +196,6 @@
 
     <string name="browser_error_title">یوتیوب نەکرایەوە</string>
     <string name="browser_error_description">لاپەڕەکە بارنەبوو. پەیوەندی ئینتەرنێت بپشکنە. ئەگەر یوتیوب لە تۆڕەکەتدا سنووردار کراوە، ڤی‌پی‌ئێن یان پرۆکسی گشتی هەڵبکە و دووبارە هەوڵ بدە.</string>
-    <string name="browser_error_detail">%1$s (کۆد %2$d)</string>
     <string name="browser_error_retry">دووبارە هەوڵبدەرەوە</string>
     <string name="browser_error_open_browser">کردنەوە لە وێبگەڕ</string>
     <string name="browser_error_enable_proxy">بەکارهێنانی پرۆکسی گشتی</string>

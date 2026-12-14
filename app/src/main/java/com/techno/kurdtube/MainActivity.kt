@@ -31,19 +31,18 @@ import com.techno.kurdtube.frontend.components.currentBrowser
 import com.techno.kurdtube.frontend.theme.MainTheme
 
 class MainActivity : ComponentActivity() {
-
     private lateinit var viewModel: MainViewModel
 
-    //applies the selected theme and language to all resources of this activity
+    // applies the selected theme and language to all resources of this activity
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(ThemeManager.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        //must run before super.onCreate(), otherwise the splash screen is not installed
+        // must run before super.onCreate(), otherwise the splash screen is not installed
         val splashScreen = installSplashScreen()
         val splashStart = SystemClock.uptimeMillis()
-        //keep the splash visible briefly so it is not only a single frame
+        // keep the splash visible briefly so it is not only a single frame
         splashScreen.setKeepOnScreenCondition {
             SystemClock.uptimeMillis() - splashStart < 600L
         }
@@ -54,29 +53,33 @@ class MainActivity : ComponentActivity() {
         viewModel.analyticsManager.logAppStart()
 
         setContent {
-
             val appContext = LocalContext.current
-            val notificationPermissionLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.RequestPermission(),
-                onResult = { }
-            )
+            val notificationPermissionLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission(),
+                    onResult = { granted ->
+                        // The update check on ON_CREATE may have run before this
+                        // permission was granted; check again so the notification
+                        // is not lost on the first launch.
+                        if (granted) viewModel.updateManager.checkForUpdates()
+                    },
+                )
 
             MainTheme(darkTheme = viewModel.getTheme()) {
                 MainComponent(
                     viewModel = viewModel,
                     onLanguageChange = { languageCode ->
                         viewModel.setLanguage(languageCode)
-                        //recreate so the new resources and layout direction are applied
+                        // recreate so the new resources and layout direction are applied
                         recreate()
-                    }
+                    },
                 )
             }
 
-            //lifecycle listener
+            // lifecycle listener
             LifecycleListener(onChange = { event ->
                 when (event) {
                     Lifecycle.Event.ON_CREATE -> {
-
                         if (viewModel.hasUpdatesEnabled()) {
                             viewModel.updateManager.checkForUpdates()
                         }
@@ -85,17 +88,25 @@ class MainActivity : ComponentActivity() {
                             // mark it handled so a recreation does not repeat the share
                             intent.action = Intent.ACTION_MAIN
                         }
-
                     }
-                    Lifecycle.Event.ON_START -> viewModel.playerManager.load(applicationContext)
-                    Lifecycle.Event.ON_RESUME -> viewModel.updateManager.onAppResumed()
-                    Lifecycle.Event.ON_STOP -> viewModel.playerManager.unload()
-                    Lifecycle.Event.ON_DESTROY -> currentBrowser = null
+
+                    Lifecycle.Event.ON_START -> {
+                        viewModel.playerManager.load(applicationContext)
+                    }
+
+                    Lifecycle.Event.ON_STOP -> {
+                        viewModel.playerManager.unload()
+                    }
+
+                    Lifecycle.Event.ON_DESTROY -> {
+                        currentBrowser = null
+                    }
+
                     else -> {}
                 }
             })
 
-            //load after all permissions are granted
+            // load after all permissions are granted
             val hasMissingPermission = viewModel.permissionManager.getMissingPermission() != null
             LaunchedEffect(hasMissingPermission) {
                 if (hasMissingPermission) return@LaunchedEffect
@@ -109,33 +120,36 @@ class MainActivity : ComponentActivity() {
                 // complete" notification. Ask once, after the required storage
                 // permissions have been handled, so the dialogs do not overlap.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val granted = ContextCompat.checkSelfPermission(
-                        appContext,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) == PackageManager.PERMISSION_GRANTED
+                    val granted =
+                        ContextCompat.checkSelfPermission(
+                            appContext,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
 
-                    val preferences = appContext.getSharedPreferences(
-                        PERMISSIONS_PREFERENCES,
-                        Context.MODE_PRIVATE
-                    )
+                    val preferences =
+                        appContext.getSharedPreferences(
+                            PERMISSIONS_PREFERENCES,
+                            Context.MODE_PRIVATE,
+                        )
                     val alreadyRequested =
                         preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
 
                     if (!granted && !alreadyRequested) {
-                        preferences.edit()
+                        preferences
+                            .edit()
                             .putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true)
                             .apply()
 
                         runCatching {
                             notificationPermissionLauncher.launch(
-                                Manifest.permission.POST_NOTIFICATIONS
+                                Manifest.permission.POST_NOTIFICATIONS,
                             )
                         }
                     }
                 }
             }
 
-            //finish listener
+            // finish listener
             val finish = viewModel.hasRequestedFinish
             LaunchedEffect(finish) {
                 if (!finish) return@LaunchedEffect
@@ -145,7 +159,7 @@ class MainActivity : ComponentActivity() {
                 finish()
             }
 
-            //back handler
+            // back handler
             var lastBackClick = remember { 0L }
             BackHandler {
                 val time = System.currentTimeMillis()
@@ -156,10 +170,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.showToast(R.string.toast_back_button_close)
                 }
             }
-
         }
     }
-
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -180,14 +192,12 @@ class MainActivity : ComponentActivity() {
     private fun LifecycleListener(onChange: (Lifecycle.Event) -> Unit) {
         val lifecycleOwner = LocalLifecycleOwner.current
         DisposableEffect(lifecycleOwner) {
-
             val observer = LifecycleEventObserver { _, event -> onChange(event) }
             lifecycleOwner.lifecycle.addObserver(observer)
 
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
             }
-
         }
     }
 
@@ -195,5 +205,4 @@ class MainActivity : ComponentActivity() {
         const val PERMISSIONS_PREFERENCES = "permissions"
         const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
     }
-
 }

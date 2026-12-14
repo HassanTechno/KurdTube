@@ -30,7 +30,11 @@ class YoutubeDownloadManager(
      * True while bytes are downloaded, the MP3 conversion is still running, or a
      * downloaded playlist has not been added to the library yet.
      */
-    fun isBusy(): Boolean = downloadState.active || processing || downloadState.playlistName.isNotBlank()
+    fun isBusy(): Boolean =
+        downloadState.active ||
+            processing ||
+            downloadState.playlistName.isNotBlank() ||
+            downloadState.playlistStage != PlaylistStage.NONE
 
     private var downloadThread: Future<*>? = null
     private var lastFileUri: Uri? = null
@@ -134,6 +138,9 @@ class YoutubeDownloadManager(
                         downloadState.playlistName = title
                         downloadState.fileName = title
                         downloadState.playlistCount = videos.size
+                        downloadState.setPlaylistTitles(
+                            videos.map { video -> video.title.ifBlank { video.videoId } },
+                        )
                     }
 
                     for ((index, video) in videos.withIndex()) {
@@ -151,6 +158,12 @@ class YoutubeDownloadManager(
                                     "playlist song ${video.videoId} resolve failed: ${error.message}",
                                 )
                                 failed++
+                                sync {
+                                    downloadState.setPlaylistItemState(
+                                        index,
+                                        PlaylistItemState.FAILED,
+                                    )
+                                }
                                 continue
                             }
 
@@ -189,13 +202,25 @@ class YoutubeDownloadManager(
                                 )
 
                             downloaded++
-                            sync { onSongDownloaded(song, video.videoId, removedUris.toSet()) }
+                            sync {
+                                downloadState.setPlaylistItemState(
+                                    index,
+                                    PlaylistItemState.COMPLETED,
+                                )
+                                onSongDownloaded(song, video.videoId, removedUris.toSet())
+                            }
                         } catch (error: Throwable) {
                             if (cancelled) break
 
                             LOG("PLAYLIST SONG FAILED ${error.message}")
                             DownloadLog.append(context, "playlist song failed: ${error.message}")
                             failed++
+                            sync {
+                                downloadState.setPlaylistItemState(
+                                    index,
+                                    PlaylistItemState.FAILED,
+                                )
+                            }
                         }
                     }
 
@@ -216,6 +241,7 @@ class YoutubeDownloadManager(
 
                     sync {
                         downloadState.processing = false
+                        downloadState.markPlaylistCreating()
                         onFinished(downloaded, failed)
                     }
                 } catch (error: Throwable) {

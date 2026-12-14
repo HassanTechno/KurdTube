@@ -1,50 +1,37 @@
 package com.techno.kurdtube.backend.update
 
+import android.app.DownloadManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.techno.kurdtube.MainActivity
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.locale.LocaleManager
 import com.techno.kurdtube.backend.utils.LOG
 import com.techno.kurdtube.backend.utils.async
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
-
-/** State of the in-app update APK download. */
-sealed class UpdateDownloadState {
-
-    object Idle : UpdateDownloadState()
-
-    /** [progress] is 0..100, or null while the server does not report a size. */
-    data class Downloading(val progress: Int?) : UpdateDownloadState()
-
-    data class Ready(val file: File) : UpdateDownloadState()
-
-    object Failed : UpdateDownloadState()
-}
 
 /**
- * Looks for a newer release on GitHub and can download its APK for the system
- * package installer.
+ * Looks for a newer release on GitHub and guides the user through the update.
  *
- * The APK is written to the app cache and shared with the installer through a
- * FileProvider, so the user has to allow installing unknown apps once.
- *
- * All network work runs on a background thread; the state is Compose state so
- * the update dialog follows the download.
+ * The APK is downloaded by the phone browser, not by the app: Download opens the
+ * signed asset URL with [Intent.ACTION_VIEW]. The browser writes the file to the
+ * Downloads folder and its own notification opens the system installer, where the
+ * user confirms the installation. An update notification is posted as soon as a
+ * newer version is found.
  */
 class UpdateManager(
     private val context: Context,
@@ -53,24 +40,12 @@ class UpdateManager(
 
     private var updateAvailableState by mutableStateOf(null as Update?)
 
-    private var downloadStateHolder by mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
-
-    /** Set after the install permission screen was opened. */
-    private var awaitingInstallPermission = false
-
     fun isUpdateAvailable(): Update? = updateAvailableState
 
-    fun getDownloadState(): UpdateDownloadState = downloadStateHolder
-
     fun hideUpdate() {
+        // Hide the dialog only. The notification stays, so the user can still start
+        // the update later from the notification shade.
         updateAvailableState = null
-        awaitingInstallPermission = false
-
-        // a running download keeps its state; it is cleaned up when it finishes
-        if (downloadStateHolder is UpdateDownloadState.Downloading) return
-
-        (downloadStateHolder as? UpdateDownloadState.Ready)?.file?.delete()
-        downloadStateHolder = UpdateDownloadState.Idle
     }
 
     //
@@ -93,6 +68,7 @@ class UpdateManager(
             if (VersionComparator.isNewerVersion(update.version, currentVersion)) {
                 LOG("update available: ${update.version} (apk: ${update.fileName ?: "none"})")
                 updateAvailableState = update
+                showUpdateNotification(update)
             }
         }
     }
@@ -101,13 +77,14 @@ class UpdateManager(
         // HttpURLConnection instead of URL.readText(): GitHub rejects requests
         // without a User-Agent, and the timeouts keep a hung connection from
         // blocking the update check forever.
-        val connection = (URL(githubReleasesUrl).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
+        val connection =
+            (URL(githubReleasesUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "application/vnd.github+json")
+            }
 
         val text =
             try {
@@ -153,18 +130,18 @@ class UpdateManager(
             val assets = getAssets(releaseJson)
 
             // the first APK is the update itself; a matching .sha256 is optional
-            val apkAsset = assets.firstOrNull { (name, _) ->
-                name.endsWith(".apk", ignoreCase = true) &&
-                        !name.endsWith(".sha256", ignoreCase = true)
-            }
-
-            val checksumAsset = apkAsset?.let { (apkName, _) ->
+            val apkAsset =
                 assets.firstOrNull { (name, _) ->
-                    name.equals("$apkName.sha256", ignoreCase = true)
-                } ?: assets.firstOrNull { (name, _) ->
-                    name.endsWith(".sha256", ignoreCase = true)
+                    name.endsWith(".apk", ignoreCase = true) &&
+                        !name.endsWith(".sha256", ignoreCase = true)
                 }
-            }
+
+            val checksumAsset =
+                apkAsset?.let { (apkName, _) ->
+                    assets.firstOrNull { (name, _) ->
+                        name.equals("$apkName.sha256", ignoreCase = true)
+                    }
+                }
 
             return Update(
                 title = releaseJson.optString("name").ifBlank { version },
@@ -196,298 +173,202 @@ class UpdateManager(
         return assets
     }
 
-    // download & install ==========================================
+    // browser download ==========================================
 
+    /**
+     * Opens the APK (or the release page when no APK exists) in the phone browser.
+     * Afterwards the install-help notification points the user to the finished
+     * browser download, where Android shows its install confirmation.
+     */
     fun downloadUpdate(update: Update) {
-        if (downloadStateHolder is UpdateDownloadState.Downloading) {
-            LOG("update download is already running")
-            return
-        }
-
-        val downloadUrl = update.downloadUrl
-        val fileName = update.fileName
-
-        if (downloadUrl.isNullOrBlank() || fileName.isNullOrBlank()) {
-            LOG("update download requires a download url and a file name")
-            downloadStateHolder = UpdateDownloadState.Failed
-            return
-        }
-
-        awaitingInstallPermission = false
-
-        // replace a previously downloaded update
-        (downloadStateHolder as? UpdateDownloadState.Ready)?.file?.delete()
-
-        downloadStateHolder = UpdateDownloadState.Downloading(null)
-
-        async {
-            val updatesDirectory = File(context.cacheDir, UPDATES_DIRECTORY)
-            val target = File(updatesDirectory, sanitizeFileName(fileName))
-            val temp = File(updatesDirectory, target.name + TEMP_SUFFIX)
-
-            try {
-                if (!updatesDirectory.exists() && !updatesDirectory.mkdirs()) {
-                    throw IOException("could not create the update directory")
-                }
-
-                // never reuse bytes from an interrupted download
-                temp.delete()
-                target.delete()
-
-                LOG("downloading update: $downloadUrl")
-                downloadFile(downloadUrl, temp)
-
-                update.checksumUrl?.let { checksumUrl ->
-                    verifyChecksum(checksumUrl, temp)
-                    LOG("update checksum verified")
-                }
-
-                if (!temp.renameTo(target)) {
-                    temp.copyTo(target, overwrite = true)
-                    temp.delete()
-                }
-
-                LOG("update ready: ${target.absolutePath}")
-                downloadStateHolder = UpdateDownloadState.Ready(target)
-            } catch (error: Exception) {
-                LOG("update download failed: ${error.message}")
-                temp.delete()
-                target.delete()
-                downloadStateHolder = UpdateDownloadState.Failed
-            }
-        }
+        openUpdateInBrowser(update.downloadUrl ?: update.githubUrl)
     }
 
-    private fun downloadFile(url: String, target: File) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/octet-stream")
-        }
+    /** Called from the notification action after the user tapped Download there. */
+    fun openUpdateFromNotification(url: String) {
+        notifyManager()?.cancel(UPDATE_NOTIFICATION_ID)
+        openUpdateInBrowser(url)
+    }
 
+    private fun openUpdateInBrowser(url: String) {
+        notifyManager()?.cancel(UPDATE_NOTIFICATION_ID)
         try {
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                throw IOException("HTTP $responseCode")
-            }
-
-            val totalBytes = connection.contentLengthLong
-            downloadStateHolder = if (totalBytes > 0L) {
-                UpdateDownloadState.Downloading(0)
-            } else {
-                UpdateDownloadState.Downloading(null)
-            }
-
-            FileOutputStream(target).use { output ->
-                connection.inputStream.use { input ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    var downloadedBytes = 0L
-                    var lastProgress = -1
-
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-
-                        output.write(buffer, 0, read)
-                        downloadedBytes += read
-
-                        if (totalBytes > 0L) {
-                            val progress = (downloadedBytes * 100L / totalBytes)
-                                .toInt()
-                                .coerceIn(0, 100)
-
-                            if (progress != lastProgress) {
-                                lastProgress = progress
-                                downloadStateHolder = UpdateDownloadState.Downloading(progress)
-                            }
-                        }
-                    }
-
-                    output.flush()
+            val intent =
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun verifyChecksum(checksumUrl: String, file: File) {
-        val expected = readChecksum(checksumUrl)
-        if (expected == null) {
-            // The checksum is a nice-to-have: if the .sha256 asset is missing,
-            // empty or unreachable the update is still installable, so log and
-            // continue instead of failing the whole download.
-            LOG("update checksum unavailable, skipping verification")
-            return
-        }
-
-        val actual = sha256(file)
-        if (!actual.equals(expected, ignoreCase = true)) {
-            LOG("update checksum mismatch: expected $expected, got $actual")
-            throw IOException("checksum mismatch")
-        }
-    }
-
-    private fun readChecksum(url: String): String? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = CHECKSUM_TIMEOUT_MS
-            readTimeout = CHECKSUM_TIMEOUT_MS
-        }
-
-        return try {
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                LOG("could not read the update checksum: HTTP $responseCode")
-                null
-            } else {
-                val text = connection.inputStream.bufferedReader().use { it.readText() }
-                CHECKSUM_PATTERN.find(text)?.value
-            }
-        } catch (error: Exception) {
-            LOG("could not read the update checksum: ${error.message}")
-            null
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-
-        file.inputStream().use { input ->
-            val buffer = ByteArray(BUFFER_SIZE)
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                digest.update(buffer, 0, read)
-            }
-        }
-
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    fun installUpdate() {
-        val ready = downloadStateHolder as? UpdateDownloadState.Ready
-        if (ready == null) {
-            LOG("install requested without a downloaded update")
-            return
-        }
-
-        if (!ready.file.exists()) {
-            LOG("downloaded update file is missing")
-            downloadStateHolder = UpdateDownloadState.Failed
-            return
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            LOG("install permission is required")
-            awaitingInstallPermission = true
-            showToast(R.string.dialog_update_install_permission)
-            openInstallPermissionSettings()
-            return
-        }
-
-        awaitingInstallPermission = false
-        launchInstaller(ready.file)
-    }
-
-    fun onAppResumed() {
-        if (!awaitingInstallPermission) return
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            return
-        }
-
-        val ready = downloadStateHolder as? UpdateDownloadState.Ready
-        if (ready == null || !ready.file.exists()) {
-            LOG("install permission granted, but the update file is gone")
-            awaitingInstallPermission = false
-            return
-        }
-
-        awaitingInstallPermission = false
-        LOG("install permission granted")
-        launchInstaller(ready.file)
-    }
-
-    private fun openInstallPermissionSettings() {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-        try {
             context.startActivity(intent)
+            showInstallNotification()
+            LOG("opened update download in the browser: $url")
         } catch (error: Exception) {
-            LOG("could not open the install permission settings: ${error.message}")
+            LOG("could not open the browser for the update: ${error.message}")
+            showToast(R.string.dialog_update_browser_unavailable)
         }
     }
 
-    private fun launchInstaller(file: File) {
-        try {
-            val uri = FileProvider.getUriForFile(
-                context,
-                context.packageName + FILE_PROVIDER_SUFFIX,
-                file
-            )
+    // notifications ==========================================
 
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, APK_MIME_TYPE)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private fun showUpdateNotification(update: Update) {
+        createNotificationChannel()
+
+        val contentIntent = appPendingIntent()
+        val downloadUrl = update.downloadUrl ?: update.githubUrl
+        val downloadIntent = downloadPendingIntent(downloadUrl)
+
+        val notification =
+            NotificationCompat
+                .Builder(context, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.icon_update)
+                .setContentTitle(context.getString(R.string.update_notification_title))
+                .setContentText(
+                    context.getString(R.string.update_notification_text, update.version),
+                ).setStyle(
+                    NotificationCompat
+                        .BigTextStyle()
+                        .bigText(
+                            context.getString(
+                                R.string.update_notification_text,
+                                update.version,
+                            ),
+                        ),
+                ).setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setContentIntent(contentIntent)
+                .setAutoCancel(true)
+                .addAction(
+                    R.drawable.icon_download,
+                    context.getString(R.string.dialog_update_button_download),
+                    downloadIntent,
+                ).build()
+
+        notify(UPDATE_NOTIFICATION_ID, notification)
+    }
+
+    /**
+     * After the browser was opened, a second notification tells the user where the
+     * downloaded APK is and opens the system Downloads screen for installation.
+     */
+    private fun showInstallNotification() {
+        createNotificationChannel()
+
+        val openDownloads =
+            Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                INSTALL_REQUEST_CODE,
+                openDownloads,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-            LOG("opening the package installer for ${file.name}")
-            context.startActivity(intent)
+        val notification =
+            NotificationCompat
+                .Builder(context, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.icon_install)
+                .setContentTitle(context.getString(R.string.update_install_notification_title))
+                .setContentText(context.getString(R.string.update_install_notification_text))
+                .setStyle(
+                    NotificationCompat
+                        .BigTextStyle()
+                        .bigText(context.getString(R.string.update_install_notification_text)),
+                ).setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .addAction(
+                    R.drawable.icon_install,
+                    context.getString(R.string.update_install_notification_open),
+                    pendingIntent,
+                ).build()
+
+        notify(INSTALL_NOTIFICATION_ID, notification)
+    }
+
+    private fun appPendingIntent(): PendingIntent {
+        val launchIntent =
+            Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+
+        return PendingIntent.getActivity(
+            context,
+            APP_REQUEST_CODE,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun downloadPendingIntent(url: String): PendingIntent {
+        val intent =
+            Intent(context, UpdateNotificationReceiver::class.java).apply {
+                action = ACTION_OPEN_UPDATE
+                putExtra(EXTRA_DOWNLOAD_URL, url)
+            }
+
+        return PendingIntent.getBroadcast(
+            context,
+            DOWNLOAD_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel =
+            NotificationChannel(
+                UPDATE_CHANNEL_ID,
+                context.getString(R.string.notification_channel_update),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = context.getString(R.string.notification_channel_update_description)
+            }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun notifyManager(): NotificationManagerCompat? = runCatching { NotificationManagerCompat.from(context) }.getOrNull()
+
+    private fun notify(
+        id: Int,
+        notification: android.app.Notification,
+    ) {
+        try {
+            notifyManager()?.notify(id, notification)
+        } catch (error: SecurityException) {
+            LOG("could not post the update notification: ${error.message}")
         } catch (error: Exception) {
-            LOG("could not open the package installer: ${error.message}")
+            LOG("could not post the update notification: ${error.message}")
         }
     }
 
     private fun showToast(stringId: Int) {
-        Toast.makeText(
-            LocaleManager.wrap(context),
-            stringId,
-            Toast.LENGTH_LONG
-        ).show()
+        Toast
+            .makeText(
+                LocaleManager.wrap(context),
+                stringId,
+                Toast.LENGTH_LONG,
+            ).show()
     }
 
-    private fun sanitizeFileName(name: String): String {
-        val cleaned = name
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .replace(ILLEGAL_FILE_NAME_CHARS, "_")
-            .trim()
+    companion object {
+        const val EXTRA_DOWNLOAD_URL = "download_url"
 
-        if (cleaned.isBlank() || cleaned == "." || cleaned == "..") {
-            return FALLBACK_FILE_NAME
-        }
+        private const val ACTION_OPEN_UPDATE = "com.techno.kurdtube.OPEN_UPDATE"
+        private const val UPDATE_CHANNEL_ID = "updates"
+        private const val UPDATE_NOTIFICATION_ID = 2001
+        private const val INSTALL_NOTIFICATION_ID = 2002
+        private const val APP_REQUEST_CODE = 2101
+        private const val DOWNLOAD_REQUEST_CODE = 2102
+        private const val INSTALL_REQUEST_CODE = 2103
 
-        return cleaned
-    }
-
-    private companion object {
-        const val UPDATES_DIRECTORY = "updates"
-        const val TEMP_SUFFIX = ".part"
-        const val FALLBACK_FILE_NAME = "update.apk"
-        const val APK_MIME_TYPE = "application/vnd.android.package-archive"
-        const val FILE_PROVIDER_SUFFIX = ".fileprovider"
-
-        const val CONNECT_TIMEOUT_MS = 15_000
-        const val READ_TIMEOUT_MS = 30_000
-        const val CHECKSUM_TIMEOUT_MS = 8_000
-        const val BUFFER_SIZE = 64 * 1024
+        private const val CONNECT_TIMEOUT_MS = 15_000
+        private const val READ_TIMEOUT_MS = 30_000
 
         // GitHub's API answers 403 to requests without a User-Agent header.
-        const val USER_AGENT = "KurdTube"
-
-        val ILLEGAL_FILE_NAME_CHARS = Regex("""[\\/:*?"<>|]""")
-        val CHECKSUM_PATTERN = Regex("[a-fA-F0-9]{64}")
+        private const val USER_AGENT = "KurdTube"
     }
 }

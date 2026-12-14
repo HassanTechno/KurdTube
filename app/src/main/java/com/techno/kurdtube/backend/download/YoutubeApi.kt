@@ -214,6 +214,16 @@ object YoutubeApi {
             .firstOrNull { extractVideoId(it) != null }
 
     /**
+     * Reads the first YouTube playlist page out of shared text. A watch link that also
+     * carries `list=` is not reported here; only a dedicated playlist share is imported.
+     */
+    fun extractPlaylistUrl(text: String): String? =
+        urlPattern
+            .findAll(text)
+            .map { it.value.trimEnd('.', ',', ';', ')', ']', '}', '"', '\'', '،', '؛', '…') }
+            .firstOrNull { extractPlaylistId(it) != null }
+
+    /**
      * Blocking: asks every client and keeps the best audio stream, so the user gets the
      * highest quality stream that the network currently serves.
      *

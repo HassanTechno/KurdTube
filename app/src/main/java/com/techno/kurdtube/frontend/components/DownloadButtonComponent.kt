@@ -1,11 +1,11 @@
 package com.techno.kurdtube.frontend.components
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -42,6 +42,15 @@ fun DownloadButtonComponent(
             },
             text = { Text(text = downloadText) },
             onClick = onClick,
+            modifier =
+                Modifier.border(
+                    border =
+                        BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        ),
+                    shape = RoundedCornerShape(16.dp),
+                ),
         )
     }
 }

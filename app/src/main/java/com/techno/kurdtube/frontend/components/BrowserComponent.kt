@@ -158,12 +158,6 @@ fun BrowserComponent(
                     ConnectionMessageComponent(
                         title = stringResource(id = R.string.browser_error_title),
                         description = stringResource(id = R.string.browser_error_description),
-                        detail =
-                            stringResource(
-                                id = R.string.browser_error_detail,
-                                browserError.description,
-                                browserError.code,
-                            ),
                         // When YouTube is blocked, the proxy is the real fix, so
                         // it is the main button until the user turns it on.
                         primaryAction = if (proxyEnabled) retry else proxyToggle,

@@ -15,6 +15,7 @@ import com.techno.kurdtube.backend.download.YoutubeApi
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
 import com.techno.kurdtube.backend.download.YoutubeDownloadManager
 import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
+import com.techno.kurdtube.backend.library.CutResult
 import com.techno.kurdtube.backend.library.LibraryManager
 import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.locale.AppLanguage
@@ -30,6 +31,18 @@ import com.techno.kurdtube.backend.update.UpdateManager
 import com.techno.kurdtube.backend.utils.LOG
 import com.techno.kurdtube.backend.utils.sync
 import com.techno.kurdtube.frontend.components.currentBrowser
+
+data class CutUiState(
+    val song: Song,
+    val durationMs: Long,
+    val startMs: Long,
+    val endMs: Long,
+    val processing: Boolean = false,
+    val progress: Float = 0f,
+    val result: CutResult? = null,
+    val renamed: Boolean = false,
+    val error: Boolean = false,
+)
 
 class MainViewModel(
     application: Application,
@@ -116,10 +129,20 @@ class MainViewModel(
     var shareDownloadPrompt by mutableStateOf(null as YoutubeDownloadInfo?)
         private set
 
+    /** Playlist link shared from outside the app; downloaded only after confirmation. */
+    var sharePlaylistPrompt by mutableStateOf(null as YoutubePlaylistDownloadInfo?)
+        private set
+
     private var pendingSharedVideoId: String? = null
     private var pendingDownload = false
     private var pendingDownloadInfo: YoutubeDownloadInfo? = null
     private var pendingPlaylistInfo: YoutubePlaylistDownloadInfo? = null
+
+    // cut state ==========================================
+
+    /** The player's Cut dialog; null while it is closed. */
+    var cutState by mutableStateOf(null as CutUiState?)
+        private set
 
     fun hasFoundDownloadInfo(): Boolean = downloadInfoState != null
 
@@ -217,6 +240,7 @@ class MainViewModel(
         pendingPlaylistInfo = null
         pendingSharedVideoId = null
         shareDownloadPrompt = null
+        sharePlaylistPrompt = null
 
         val bufferBytes = settingManager.getSetting(Setting.DOWNLOAD_BUFFER).toInt() * 1000L
         analyticsManager.logDownloadStarted()
@@ -267,6 +291,7 @@ class MainViewModel(
         pendingPlaylistInfo = null
         pendingSharedVideoId = null
         shareDownloadPrompt = null
+        sharePlaylistPrompt = null
 
         val bufferBytes = settingManager.getSetting(Setting.DOWNLOAD_BUFFER).toInt() * 1000L
         val downloadedSongs = mutableListOf<Song>()
@@ -278,8 +303,10 @@ class MainViewModel(
             playlistInfo = playlistInfo,
             bufferBytes = bufferBytes,
             onSongDownloaded = { song, videoId, removedUris ->
-                libraryManager.addToSongs(song, removedUris)
+                // Hide first, so the Songs tab never shows a playlist song even for a
+                // single frame while the playlist is still being prepared.
                 libraryManager.hideSongsFromSongsTab(listOf(song))
+                libraryManager.addToSongs(song, removedUris)
                 libraryManager.databaseManager.writeLine("${song.contentUri} $videoId")
 
                 downloadedSongs.add(song)
@@ -354,6 +381,154 @@ class MainViewModel(
     fun clearShareDownloadPrompt() {
         shareDownloadPrompt = null
         pendingSharedVideoId = null
+    }
+
+    /** Confirms the playlist that arrived through the Android share sheet. */
+    fun startSharedPlaylistDownload() {
+        val prompt = sharePlaylistPrompt ?: return
+        sharePlaylistPrompt = null
+
+        val resolved =
+            playlistInfoState?.takeIf { it.playlistId == prompt.playlistId } ?: prompt
+        playlistInfoState = resolved
+        startPlaylistDownload()
+    }
+
+    fun clearSharePlaylistPrompt() {
+        sharePlaylistPrompt = null
+    }
+
+    // share ==========================================
+
+    /** Opens the Android share sheet with the files of [songs]. */
+    fun shareSongs(songs: List<Song>) {
+        val targets = songs.distinctBy { it.contentUri }
+        if (targets.isEmpty()) return
+
+        val sendIntent =
+            if (targets.size == 1) {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "audio/*"
+                    putExtra(Intent.EXTRA_STREAM, targets.first().contentUri)
+                }
+            } else {
+                Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "audio/*"
+                    putParcelableArrayListExtra(
+                        Intent.EXTRA_STREAM,
+                        ArrayList(targets.map { it.contentUri }),
+                    )
+                }
+            }
+
+        sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        val chooser =
+            Intent.createChooser(
+                sendIntent,
+                LocaleManager.wrap(getAppContext()).getString(R.string.share_chooser_title),
+            )
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        getAppContext().startActivity(chooser)
+    }
+
+    // cut ==========================================
+
+    fun openCutDialog(
+        song: Song,
+        durationMs: Long,
+    ) {
+        val duration = durationMs.coerceAtLeast(0L)
+        cutState =
+            CutUiState(
+                song = song,
+                durationMs = duration,
+                startMs = 0L,
+                endMs = duration,
+            )
+    }
+
+    fun startCut(
+        startMs: Long,
+        endMs: Long,
+    ) {
+        val state = cutState ?: return
+        if (state.processing || state.durationMs <= 0L) return
+        if (endMs <= startMs) {
+            cutState = state.copy(error = true)
+            return
+        }
+
+        cutState =
+            state.copy(
+                startMs = startMs,
+                endMs = endMs,
+                processing = true,
+                progress = 0f,
+                result = null,
+                renamed = false,
+                error = false,
+            )
+
+        libraryManager.cutSong(
+            song = state.song,
+            startMs = startMs,
+            endMs = endMs,
+            onProgress = { progress ->
+                cutState = cutState?.copy(progress = progress)
+            },
+            onFinished = { result ->
+                cutState =
+                    cutState?.copy(
+                        processing = false,
+                        progress = if (result != null) 1f else 0f,
+                        result = result,
+                        renamed = false,
+                        error = result == null,
+                    )
+            },
+        )
+    }
+
+    fun renameCut(newName: String) {
+        val state = cutState ?: return
+        val result = state.result ?: return
+        if (state.renamed) return
+
+        cutState = state.copy(processing = true, error = false)
+        libraryManager.renameCut(result.uri, newName) { path ->
+            cutState =
+                cutState?.copy(
+                    processing = false,
+                    renamed = path != null,
+                    error = path == null,
+                    result =
+                        if (path != null) {
+                            CutResult(
+                                uri = result.uri,
+                                displayPath = path,
+                                suggestedName = newName.ifBlank { result.suggestedName },
+                            )
+                        } else {
+                            result
+                        },
+                )
+        }
+    }
+
+    fun closeCutDialog(discardUnsaved: Boolean = true) {
+        val state = cutState ?: return
+        if (state.processing) return
+
+        val result = state.result
+        if (discardUnsaved && result != null && !state.renamed) {
+            libraryManager.discardCut(result.uri)
+        }
+        cutState = null
+    }
+
+    fun dismissCutAfterSave() {
+        cutState = null
     }
 
     private var lastDownloadUnavailableToastTime = 0L
@@ -485,6 +660,20 @@ class MainViewModel(
         val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         if (sharedText.isNullOrBlank()) {
             showToast(R.string.toast_share_no_youtube_link)
+            return
+        }
+
+        val playlistUrl = YoutubeApi.extractPlaylistUrl(sharedText)
+        val playlistId = playlistUrl?.let(YoutubeApi::extractPlaylistId)
+
+        if (playlistUrl != null && playlistId != null) {
+            if (sharePlaylistPrompt?.playlistId == playlistId) return
+
+            shareDownloadPrompt = null
+            pendingSharedVideoId = null
+            sharePlaylistPrompt = YoutubePlaylistDownloadInfo(playlistId, "")
+            loadUrl(playlistUrl)
+            screenManager.openScreen(Screen.SEARCH)
             return
         }
 

@@ -147,10 +147,40 @@ class YoutubeApiTest {
             "PL1234567890",
             YoutubeApi.extractPlaylistId("https://www.youtube.com/playlist?list=PL1234567890&si=abc"),
         )
+        assertEquals(
+            "PL1234567890",
+            YoutubeApi.extractPlaylistId("https://m.youtube.com/playlist?list=PL1234567890"),
+        )
+        assertEquals(
+            "PL1234567890",
+            YoutubeApi.extractPlaylistId("https://music.youtube.com/playlist?list=PL1234567890"),
+        )
         assertNull(
             YoutubeApi.extractPlaylistId("https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PL1234567890"),
         )
         assertNull(YoutubeApi.extractPlaylistId("https://example.com/playlist?list=PL1234567890"))
+    }
+
+    @Test
+    fun extractsThePlaylistLinkFromShareText() {
+        assertEquals(
+            "https://www.youtube.com/playlist?list=PL1234567890&si=abc",
+            YoutubeApi.extractPlaylistUrl(
+                "My playlist\nhttps://www.youtube.com/playlist?list=PL1234567890&si=abc\n",
+            ),
+        )
+        assertEquals(
+            "https://music.youtube.com/playlist?list=PL1234567890",
+            YoutubeApi.extractPlaylistUrl(
+                "(https://music.youtube.com/playlist?list=PL1234567890)",
+            ),
+        )
+        assertNull(
+            YoutubeApi.extractPlaylistUrl(
+                "https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PL1234567890",
+            ),
+        )
+        assertNull(YoutubeApi.extractPlaylistUrl("https://example.com/playlist?list=PL1234567890"))
     }
 
     @Test

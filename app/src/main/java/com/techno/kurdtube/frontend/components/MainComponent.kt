@@ -22,14 +22,15 @@ import com.techno.kurdtube.backend.screen.Screen
 import com.techno.kurdtube.backend.setting.Setting
 import com.techno.kurdtube.backend.theme.ThemeManager
 
-
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalFoundationApi::class
+    ExperimentalFoundationApi::class,
 )
 @Composable
-fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit = {}) {
-
+fun MainComponent(
+    viewModel: MainViewModel,
+    onLanguageChange: (String) -> Unit = {},
+) {
     val context = LocalContext.current
     val screenManager = viewModel.screenManager
     val libraryManager = viewModel.libraryManager
@@ -42,6 +43,18 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
     val downloadState = downloadManager.getDownloadState()
     val shareDownloadPrompt = viewModel.shareDownloadPrompt
 
+    // A pending name is only shown while the download/preparation runs. The
+    // playlist resolution uses the playlist title as the current file name, so it
+    // must not appear as a pending song.
+    val pendingSongName =
+        downloadState.fileName
+            .takeIf {
+                (downloadState.active || downloadState.processing) &&
+                    it.isNotBlank() &&
+                    it != downloadState.playlistName
+            }
+    val pendingPlaylistName = downloadState.playlistName.takeIf { it.isNotBlank() }
+
     val currentScreen = screenManager.getScreen()
 
     LaunchedEffect(currentScreen) {
@@ -52,61 +65,62 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
         if (downloadState.error) viewModel.showToast(R.string.dialog_download_error)
     }
 
-    LaunchedEffect(downloadState.processing) {
-        if (downloadState.processing) viewModel.showToast(R.string.toast_download_preparing)
+    LaunchedEffect(downloadState.processing, downloadState.playlistCount) {
+        if (downloadState.processing && downloadState.playlistCount == 0) {
+            viewModel.showToast(R.string.toast_download_preparing)
+        }
     }
 
     Scaffold(
-
         topBar = {
             if (!screenManager.isLandscapeOrientation()) {
                 TopBarComponent()
             }
         },
-
         bottomBar = {
             if (!screenManager.isLandscapeOrientation()) {
                 BottomNavigationComponent(
                     selectedScreen = screenManager.getScreen(),
-                    onClick = { screen -> screenManager.openScreen(screen) }
+                    onClick = { screen -> screenManager.openScreen(screen) },
                 )
             }
         },
-
-        ) { padding ->
+    ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
-
             Row(modifier = Modifier.fillMaxSize()) {
-
                 if (screenManager.isLandscapeOrientation()) {
                     SideNavigationComponent(
                         selectedScreen = screenManager.getScreen(),
-                        onClick = { screen -> screenManager.openScreen(screen) }
+                        onClick = { screen -> screenManager.openScreen(screen) },
                     )
                 }
 
-                //screens
+                // screens
 
                 Crossfade(
                     targetState = screenManager.getScreen(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { screen ->
 
                     when (screen) {
-
                         Screen.SEARCH -> {
                             Box {
-
                                 BrowserComponent(
                                     onLoad = { browser, isFirst ->
                                         if (isFirst) {
                                             val sharedUrl = viewModel.consumePendingUrl()
                                             when {
-                                                sharedUrl != null -> browser.loadUrl(sharedUrl)
-                                                viewModel.isKurdishOnlySearchEnabled() ->
-                                                    browser.loadUrl(viewModel.getKurdishMusicSearchUrl())
+                                                sharedUrl != null -> {
+                                                    browser.loadUrl(sharedUrl)
+                                                }
 
-                                                else -> browser.loadUrl("https://youtube.com")
+                                                viewModel.isKurdishOnlySearchEnabled() -> {
+                                                    browser.loadUrl(viewModel.getKurdishMusicSearchUrl())
+                                                }
+
+                                                else -> {
+                                                    browser.loadUrl("https://youtube.com")
+                                                }
                                             }
                                         }
                                         if (viewModel.isResetBrowserEnabled()) {
@@ -115,6 +129,9 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                                     },
                                     onFindDownload = { downloadInfo ->
                                         viewModel.updateDownloadInfo(downloadInfo = downloadInfo)
+                                    },
+                                    onFindPlaylist = { playlistInfo ->
+                                        viewModel.updatePlaylistInfo(playlistInfo = playlistInfo)
                                     },
                                     onResolveError = {
                                         viewModel.showDownloadUnavailableToast()
@@ -126,20 +143,42 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                                     onDisableProxy = { viewModel.setPublicProxyEnabled(false) },
                                     onOpenInBrowser = { url ->
                                         viewModel.openUrlInStandardBrowser(url)
-                                    }
+                                    },
                                 )
 
-                                DownloadButtonComponent(
-                                    visible = viewModel.hasFoundDownloadInfo() &&
-                                            !downloadState.active &&
-                                            !downloadState.processing,
-                                    onClick = {
-                                        viewModel.startDownload()
-                                    },
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .align(Alignment.BottomCenter)
-                                )
+                                androidx.compose.foundation.layout.Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement =
+                                        androidx.compose.foundation.layout.Arrangement
+                                            .spacedBy(8.dp),
+                                    modifier =
+                                        Modifier
+                                            .padding(16.dp)
+                                            .align(Alignment.BottomCenter),
+                                ) {
+                                    DownloadButtonComponent(
+                                        visible =
+                                            viewModel.hasFoundPlaylistInfo() &&
+                                                !downloadState.active &&
+                                                !downloadState.processing &&
+                                                downloadState.playlistName.isBlank(),
+                                        onClick = {
+                                            viewModel.startPlaylistDownload()
+                                        },
+                                        textId = R.string.button_download_playlist,
+                                    )
+
+                                    DownloadButtonComponent(
+                                        visible =
+                                            viewModel.hasFoundDownloadInfo() &&
+                                                !downloadState.active &&
+                                                !downloadState.processing &&
+                                                downloadState.playlistName.isBlank(),
+                                        onClick = {
+                                            viewModel.startDownload()
+                                        },
+                                    )
+                                }
 
                                 DownloadProgressChipComponent(
                                     visible = downloadState.active && downloadState.hidden,
@@ -147,114 +186,110 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                                     onClick = {
                                         viewModel.showDownloadDialog()
                                     },
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .align(Alignment.BottomCenter)
+                                    modifier =
+                                        Modifier
+                                            .padding(16.dp)
+                                            .align(Alignment.BottomCenter),
                                 )
-
                             }
                         }
 
                         Screen.LIBRARY -> {
-
-                            val tabs = listOf(
-
-                                TabContent(R.string.songs_tab_title) {
-                                    SongsComponent(
-                                        songs = libraryManager.getSongs(),
-                                        playingSong = playerManager.getPlayerState().currentSong,
-                                        onClickSong = { song ->
-                                            playerManager.play(
-                                                songList = libraryManager.getSongs(),
-                                                song = song,
-                                                shuffle = false
-                                            )
-                                            screenManager.openScreen(Screen.PLAYER)
-                                        },
-                                        onLongClickSong = { song ->
-                                            libraryManager.openEditSongDialog(song)
-                                        },
-                                        onClickShufflePlay = {
-                                            playerManager.play(
-                                                songList = libraryManager.getSongs(),
-                                                shuffle = true
-                                            )
-                                            screenManager.openScreen(Screen.PLAYER)
-                                        }
-                                    )
-                                },
-
-                                TabContent(R.string.playlists_tab_title) {
-
-                                    var selectedPlaylistState by remember { mutableStateOf(null as Playlist?) }
-
-                                    Crossfade(targetState = selectedPlaylistState) { selectedPlaylist ->
-
-                                        PlaylistsComponent(
-                                            playlists = libraryManager.getPlaylists(),
-                                            selectedPlaylist = selectedPlaylist,
+                            val tabs =
+                                listOf(
+                                    TabContent(R.string.songs_tab_title) {
+                                        SongsComponent(
+                                            songs = libraryManager.getSongs(),
                                             playingSong = playerManager.getPlayerState().currentSong,
-                                            onClickPlaylist = { playlistFile ->
-                                                libraryManager.loadPlaylistSongs(playlistFile) {
-                                                    playlistFile.songs = it
-                                                    selectedPlaylistState = playlistFile
-                                                }
-                                            },
-                                            onLongClickPlaylist = { playlistFile ->
-                                                libraryManager.openEditPlaylistDialog(playlistFile)
-                                            },
-                                            onClickCreate = {
-                                                libraryManager.openCreatePlaylistDialog()
-                                            },
+                                            pendingSongName = pendingSongName,
                                             onClickSong = { song ->
                                                 playerManager.play(
-                                                    songList = selectedPlaylist?.songs
-                                                        ?: emptyList(),
+                                                    songList = libraryManager.getSongs(),
                                                     song = song,
-                                                    shuffle = false
+                                                    shuffle = false,
                                                 )
                                                 screenManager.openScreen(Screen.PLAYER)
                                             },
-                                            onLongClickSong = {
-                                                val playlist =
-                                                    selectedPlaylist ?: return@PlaylistsComponent
-                                                selectedPlaylistState = null
-                                                libraryManager.openEditPlaylistDialog(playlist)
+                                            onLongClickSong = { song ->
+                                                libraryManager.openEditSongDialog(song)
                                             },
                                             onClickShufflePlay = {
                                                 playerManager.play(
-                                                    songList = selectedPlaylist?.songs
-                                                        ?: emptyList(),
-                                                    shuffle = true
+                                                    songList = libraryManager.getSongs(),
+                                                    shuffle = true,
                                                 )
                                                 screenManager.openScreen(Screen.PLAYER)
                                             },
-                                            onClickBack = {
-                                                selectedPlaylistState = null
-                                            }
                                         )
-                                    }
-                                }
+                                    },
+                                    TabContent(R.string.playlists_tab_title) {
+                                        var selectedPlaylistState by remember { mutableStateOf(null as Playlist?) }
 
-                            )
+                                        Crossfade(targetState = selectedPlaylistState) { selectedPlaylist ->
+
+                                            PlaylistsComponent(
+                                                playlists = libraryManager.getPlaylists(),
+                                                selectedPlaylist = selectedPlaylist,
+                                                playingSong = playerManager.getPlayerState().currentSong,
+                                                pendingPlaylistName = pendingPlaylistName,
+                                                onClickPlaylist = { playlistFile ->
+                                                    libraryManager.loadPlaylistSongs(playlistFile) {
+                                                        playlistFile.songs = it
+                                                        selectedPlaylistState = playlistFile
+                                                    }
+                                                },
+                                                onLongClickPlaylist = { playlistFile ->
+                                                    libraryManager.openEditPlaylistDialog(playlistFile)
+                                                },
+                                                onClickCreate = {
+                                                    libraryManager.openCreatePlaylistDialog()
+                                                },
+                                                onClickSong = { song ->
+                                                    playerManager.play(
+                                                        songList =
+                                                            selectedPlaylist?.songs
+                                                                ?: emptyList(),
+                                                        song = song,
+                                                        shuffle = false,
+                                                    )
+                                                    screenManager.openScreen(Screen.PLAYER)
+                                                },
+                                                onLongClickSong = {
+                                                    val playlist =
+                                                        selectedPlaylist ?: return@PlaylistsComponent
+                                                    selectedPlaylistState = null
+                                                    libraryManager.openEditPlaylistDialog(playlist)
+                                                },
+                                                onClickShufflePlay = {
+                                                    playerManager.play(
+                                                        songList =
+                                                            selectedPlaylist?.songs
+                                                                ?: emptyList(),
+                                                        shuffle = true,
+                                                    )
+                                                    screenManager.openScreen(Screen.PLAYER)
+                                                },
+                                                onClickBack = {
+                                                    selectedPlaylistState = null
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
 
                             TabsComponent(tabs = tabs)
-
                         }
 
                         Screen.PLAYER -> {
-
                             PlayerComponent(
                                 state = playerManager.getPlayerState(),
                                 onClick = { action, args ->
                                     playerManager.handlePlayerAction(action, args)
-                                }
+                                },
                             )
-
                         }
 
                         Screen.SETTINGS -> {
-
                             SettingsComponent(
                                 settings = settingManager.getSettings(),
                                 onSettingChange = { key, value ->
@@ -263,24 +298,20 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                                         onLanguageChange(value)
                                     }
                                     if (key == Setting.THEME.name) {
-                                        //store the new mode for the next cold-start splash
+                                        // store the new mode for the next cold-start splash
                                         ThemeManager.applyNightMode(context, value)
                                     }
                                     if (key == Setting.USE_PUBLIC_PROXY.name) {
                                         viewModel.setPublicProxyEnabled(value.toBoolean())
                                     }
-                                }
+                                },
                             )
-
                         }
-
                     }
-
                 }
-
             }
 
-            //dialogs
+            // dialogs
 
             val update = updateManager.isUpdateAvailable()
             val updateDownloadState = updateManager.getDownloadState()
@@ -290,7 +321,6 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
             val editPlaylist = libraryManager.getEditPlaylist()
             val createPlaylistDialogOpen = libraryManager.isCreatePlaylistDialogOpen()
             when {
-
                 update != null -> {
                     UpdateDialogComponent(
                         update = update,
@@ -307,7 +337,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         onOpen = {
                             updateManager.hideUpdate()
                             viewModel.openUrlInStandardBrowser(update.githubUrl)
-                        }
+                        },
                     )
                 }
 
@@ -318,7 +348,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         onDeny = {
                             viewModel.showToast(R.string.toast_app_permission_request_denied)
                             viewModel.hasRequestedFinish = true
-                        }
+                        },
                     )
                 }
 
@@ -334,7 +364,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         onDeny = {
                             viewModel.showToast(R.string.toast_file_permission_request_denied)
                             filePermissionManager.clearRequest()
-                        }
+                        },
                     )
                 }
 
@@ -346,7 +376,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         },
                         onClickCancel = {
                             downloadManager.cancel()
-                        }
+                        },
                     )
                 }
 
@@ -354,23 +384,24 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                     DialogComponent(
                         titleId = R.string.dialog_share_download_title,
                         iconId = R.drawable.icon_download,
-                        buttons = listOf(
-                            DialogButton(
-                                textId = R.string.button_download,
-                                onClick = { viewModel.startDownload() },
-                                enabled = !downloadState.active && !downloadState.processing
+                        buttons =
+                            listOf(
+                                DialogButton(
+                                    textId = R.string.button_download,
+                                    onClick = { viewModel.startDownload() },
+                                    enabled = !downloadState.active && !downloadState.processing,
+                                ),
+                                DialogButton(
+                                    textId = R.string.dialog_button_cancel,
+                                    onClick = { viewModel.clearShareDownloadPrompt() },
+                                ),
                             ),
-                            DialogButton(
-                                textId = R.string.dialog_button_cancel,
-                                onClick = { viewModel.clearShareDownloadPrompt() }
-                            )
-                        ),
-                        onDismiss = { viewModel.clearShareDownloadPrompt() }
+                        onDismiss = { viewModel.clearShareDownloadPrompt() },
                     ) {
                         Text(
                             text = shareDownloadPrompt.videoTitle,
                             maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -380,8 +411,11 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         song = editSong,
                         onClickEdit = { artist, title ->
                             val newFileName =
-                                if (artist.isBlank()) title
-                                else "$artist - $title"
+                                if (artist.isBlank()) {
+                                    title
+                                } else {
+                                    "$artist - $title"
+                                }
                             libraryManager.renameSong(song = editSong, newFileName = newFileName)
                             libraryManager.closeEditSongDialog()
                         },
@@ -391,7 +425,7 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         },
                         onDismiss = {
                             libraryManager.closeEditSongDialog()
-                        }
+                        },
                     )
                 }
 
@@ -400,19 +434,19 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                     EditPlaylistDialogComponent(
                         playlistFile = editPlaylist,
                         playlistSongUris = songContentUris ?: emptyList(),
-                        songs = libraryManager.getSongs(),
+                        songs = libraryManager.getAllSongs(),
                         onClickDelete = {
                             libraryManager.deletePlaylist(editPlaylist)
                             libraryManager.closeEditPlaylistDialog()
                         },
                         onClickEdit = { name, playlist ->
-                            //todo edit instead of create
+                            // todo edit instead of create
                             libraryManager.createPlaylist(name, playlist)
                             libraryManager.closeEditPlaylistDialog()
                         },
                         onDismiss = {
                             libraryManager.closeEditPlaylistDialog()
-                        }
+                        },
                     )
                 }
 
@@ -426,12 +460,10 @@ fun MainComponent(viewModel: MainViewModel, onLanguageChange: (String) -> Unit =
                         },
                         onDismiss = {
                             libraryManager.closeCreatePlaylistDialog()
-                        }
+                        },
                     )
                 }
-
             }
-
         }
     }
 }

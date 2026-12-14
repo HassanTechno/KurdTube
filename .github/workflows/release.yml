@@ -118,7 +118,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs KurdTube-*.apk | tee apksigner.log
           # SHA-256 fingerprint of the existing KurdTube release certificate.
           # Update this line if the project is signed with a different keystore.
-          grep -qi "f217c67e4da797edfe2d4fe9bd489449325d912648727ec038fc0b59a16a8753" apksigner.log
+          grep -qi "2e9227751a2fd2450a5ca142b72c8279a1f18db8371875a7e9f00ff3d5334e2c" apksigner.log
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging KurdTube-*.apk | grep -q "package: name='com.techno.kurdtube' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"
 
       - name: Prepare checksum and release body

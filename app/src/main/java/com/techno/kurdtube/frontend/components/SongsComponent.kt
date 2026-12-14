@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.library.Song
 
-
 @ExperimentalMaterial3Api
 @ExperimentalFoundationApi
 @Composable
@@ -30,52 +29,59 @@ fun SongsComponent(
     onClickSong: (song: Song) -> Unit,
     onLongClickSong: (song: Song) -> Unit,
     onClickShufflePlay: () -> Unit,
-    modifier: Modifier = Modifier
+    pendingSongName: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
-
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 4.dp)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 4.dp),
         ) {
-            items(songs) { song ->
+            if (pendingSongName != null && songs.none { it.fileName == pendingSongName }) {
+                item(key = "pending-song") {
+                    PendingSongComponent(
+                        fileName = pendingSongName,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                }
+            }
+
+            items(songs, key = { it.contentUri.toString() }) { song ->
                 val isPlaying = song.contentUri.toString() == playingSong?.contentUri.toString()
                 SongComponent(
                     song = song,
                     isPlaying = isPlaying,
                     onClick = { onClickSong(song) },
                     onLongClick = { onLongClickSong(song) },
-                    modifier = Modifier.padding(4.dp)
+                    modifier = Modifier.padding(4.dp),
                 )
             }
         }
 
         if (songs.isNotEmpty()) {
-
             FloatingActionButton(
                 onClick = onClickShufflePlay,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp),
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.icon_player_shuffle),
-                    contentDescription = stringResource(id = R.string.songs_button_shuffleplay)
+                    contentDescription = stringResource(id = R.string.songs_button_shuffleplay),
                 )
             }
-
-        } else {
-
+        } else if (pendingSongName == null) {
             Text(
                 text = stringResource(id = R.string.songs_empty),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .alpha(0.75f)
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .alpha(0.75f),
             )
-
         }
-
     }
 }
 
@@ -86,9 +92,8 @@ private fun SongComponent(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-
     val iconId = if (isPlaying) R.drawable.icon_player_play else R.drawable.icon_song
 
     ClickableListItemComponent(
@@ -103,9 +108,8 @@ private fun SongComponent(
                 painter = painterResource(id = iconId),
                 colorFilter = ColorFilter.tint(color = MaterialTheme.colorScheme.primary),
                 contentDescription = stringResource(id = R.string.songs_cover),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(32.dp),
             )
-        }
+        },
     )
-
 }

@@ -9,18 +9,17 @@ import org.junit.Test
  * of a link and choosing the audio stream of a player response.
  */
 class YoutubeApiTest {
-
     @Test
     fun readsTheVideoIdOfAWatchLink() {
         assertEquals(
             "aqz-KE-bpKQ",
-            YoutubeApi.extractVideoId("https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+            YoutubeApi.extractVideoId("https://www.youtube.com/watch?v=aqz-KE-bpKQ"),
         )
         assertEquals(
             "aqz-KE-bpKQ",
             YoutubeApi.extractVideoId(
-                "https://m.youtube.com/watch?v=aqz-KE-bpKQ&list=PL123&index=4&t=12s"
-            )
+                "https://m.youtube.com/watch?v=aqz-KE-bpKQ&list=PL123&index=4&t=12s",
+            ),
         )
     }
 
@@ -33,15 +32,15 @@ class YoutubeApiTest {
     fun readsTheVideoIdOfShortsAndLiveLinks() {
         assertEquals(
             "dQw4w9WgXcQ",
-            YoutubeApi.extractVideoId("https://youtube.com/shorts/dQw4w9WgXcQ?feature=share")
+            YoutubeApi.extractVideoId("https://youtube.com/shorts/dQw4w9WgXcQ?feature=share"),
         )
         assertEquals(
             "dQw4w9WgXcQ",
-            YoutubeApi.extractVideoId("https://www.youtube.com/live/dQw4w9WgXcQ?si=abc")
+            YoutubeApi.extractVideoId("https://www.youtube.com/live/dQw4w9WgXcQ?si=abc"),
         )
         assertEquals(
             "dQw4w9WgXcQ",
-            YoutubeApi.extractVideoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&feature=share")
+            YoutubeApi.extractVideoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&feature=share"),
         )
     }
 
@@ -49,11 +48,11 @@ class YoutubeApiTest {
     fun extractsTheYoutubeLinkFromShareText() {
         assertEquals(
             "https://youtu.be/dQw4w9WgXcQ?si=abc",
-            YoutubeApi.extractYoutubeUrl("Check this song\nhttps://youtu.be/dQw4w9WgXcQ?si=abc\n")
+            YoutubeApi.extractYoutubeUrl("Check this song\nhttps://youtu.be/dQw4w9WgXcQ?si=abc\n"),
         )
         assertEquals(
             "https://youtu.be/dQw4w9WgXcQ",
-            YoutubeApi.extractYoutubeUrl("(https://youtu.be/dQw4w9WgXcQ)")
+            YoutubeApi.extractYoutubeUrl("(https://youtu.be/dQw4w9WgXcQ)"),
         )
     }
 
@@ -74,15 +73,17 @@ class YoutubeApiTest {
 
     @Test
     fun picksTheHighestAacStream() {
-        val response = playerResponse(
-            title = "Big Buck Bunny",
-            formats = listOf(
-                format(251, "audio/webm; codecs=\"opus\"", bitrate = 143452, url = "https://x/webm"),
-                format(140, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 130992, url = "https://x/140"),
-                format(258, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 389665, url = "https://x/258"),
-                format(380, "audio/mp4; codecs=\"ac-3\"", bitrate = 385273, url = "https://x/380")
+        val response =
+            playerResponse(
+                title = "Big Buck Bunny",
+                formats =
+                    listOf(
+                        format(251, "audio/webm; codecs=\"opus\"", bitrate = 143452, url = "https://x/webm"),
+                        format(140, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 130992, url = "https://x/140"),
+                        format(258, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 389665, url = "https://x/258"),
+                        format(380, "audio/mp4; codecs=\"ac-3\"", bitrate = 385273, url = "https://x/380"),
+                    ),
             )
-        )
 
         val stream = YoutubeApi.parsePlayerResponse("aqz-KE-bpKQ", response)
 
@@ -94,12 +95,14 @@ class YoutubeApiTest {
 
     @Test
     fun fallsBackToWebmWhenThereIsNoAacStream() {
-        val response = playerResponse(
-            title = "Song",
-            formats = listOf(
-                format(251, "audio/webm; codecs=\"opus\"", bitrate = 143452, url = "https://x/251")
+        val response =
+            playerResponse(
+                title = "Song",
+                formats =
+                    listOf(
+                        format(251, "audio/webm; codecs=\"opus\"", bitrate = 143452, url = "https://x/251"),
+                    ),
             )
-        )
 
         val stream = YoutubeApi.parsePlayerResponse("aqz-KE-bpKQ", response)
 
@@ -109,10 +112,11 @@ class YoutubeApiTest {
 
     @Test
     fun skipsFormatsWithoutADirectUrl() {
-        val response = playerResponse(
-            title = "Song",
-            formats = listOf(format(140, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 130992, url = ""))
-        )
+        val response =
+            playerResponse(
+                title = "Song",
+                formats = listOf(format(140, "audio/mp4; codecs=\"mp4a.40.2\"", bitrate = 130992, url = "")),
+            )
 
         assertThrows<YoutubeResolutionException> {
             YoutubeApi.parsePlayerResponse("aqz-KE-bpKQ", response)
@@ -121,36 +125,135 @@ class YoutubeApiTest {
 
     @Test
     fun reportsABlockedVideo() {
-        val response = """
+        val response =
+            """
             {"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you are not a bot"},
              "videoDetails":{"title":"Song"}}
-        """.trimIndent()
+            """.trimIndent()
 
-        val error = assertThrows<YoutubeResolutionException> {
-            YoutubeApi.parsePlayerResponse("aqz-KE-bpKQ", response)
-        }
+        val error =
+            assertThrows<YoutubeResolutionException> {
+                YoutubeApi.parsePlayerResponse("aqz-KE-bpKQ", response)
+            }
 
         val message = error.message.orEmpty()
         assertEquals(true, message.contains("LOGIN_REQUIRED"))
         assertEquals(true, message.contains("not a bot"))
     }
 
-    private fun playerResponse(title: String, formats: List<String>): String {
-        return """
-            {
-              "playabilityStatus": {"status": "OK"},
-              "videoDetails": {"title": "$title"},
-              "streamingData": {"adaptiveFormats": [${formats.joinToString(",")}]}
-            }
-        """.trimIndent()
+    @Test
+    fun readsThePlaylistIdOfAPlaylistPage() {
+        assertEquals(
+            "PL1234567890",
+            YoutubeApi.extractPlaylistId("https://www.youtube.com/playlist?list=PL1234567890&si=abc"),
+        )
+        assertNull(
+            YoutubeApi.extractPlaylistId("https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PL1234567890"),
+        )
+        assertNull(YoutubeApi.extractPlaylistId("https://example.com/playlist?list=PL1234567890"))
     }
 
-    private fun format(itag: Int, mimeType: String, bitrate: Long, url: String): String {
+    @Test
+    fun parsesEveryPlaylistVideoAndTheNextPageToken() {
+        val response =
+            """
+            {
+              "metadata": {"playlistMetadataRenderer": {"title": "My playlist"}},
+              "contents": {"sectionListRenderer": {"contents": [{"playlistVideoListRenderer": {
+                "contents": [
+                  {"playlistVideoRenderer": {
+                    "videoId": "aaaaaaaaaaa",
+                    "title": {"runs": [{"text": "First song"}]}
+                  }},
+                  {"playlistVideoRenderer": {
+                    "videoId": "bbbbbbbbbbb",
+                    "title": {"simpleText": "Second song"}
+                  }},
+                  {"continuationItemRenderer": {"continuationEndpoint":
+                    {"continuationCommand": {"token": "next-page"}}
+                  }}
+                ]
+              }}]}}
+            }
+            """.trimIndent()
+
+        val page = YoutubeApi.parsePlaylistPage(response)
+
+        assertEquals("My playlist", page.title)
+        assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb"), page.videos.map { it.videoId })
+        assertEquals(listOf("First song", "Second song"), page.videos.map { it.title })
+        assertEquals("next-page", page.continuation)
+    }
+
+    @Test
+    fun parsesTheNewLockupPlaylistShape() {
+        val response =
+            """
+            {
+              "contents": {"lockupViewModel": {
+                "contentId": "ccccccccccc",
+                "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                "metadata": {"lockupMetadataViewModel": {"title": {"content": "Third song"}}}
+              }}
+            }
+            """.trimIndent()
+
+        val page = YoutubeApi.parsePlaylistPage(response)
+
+        assertEquals(listOf("ccccccccccc"), page.videos.map { it.videoId })
+        assertEquals("Third song", page.videos.first().title)
+        assertNull(page.continuation)
+    }
+
+    @Test
+    fun parsesAContinuationPage() {
+        val response =
+            """
+            {
+              "continuationContents": {"playlistVideoListContinuation": {
+                "contents": [
+                  {"playlistVideoRenderer": {
+                    "videoId": "ddddddddddd",
+                    "title": {"simpleText": "Fourth song"}
+                  }}
+                ],
+                "continuations": [
+                  {"nextContinuationData": {"continuation": "third-page"}}
+                ]
+              }}
+            }
+            """.trimIndent()
+
+        val page = YoutubeApi.parsePlaylistPage(response)
+
+        assertEquals(listOf("ddddddddddd"), page.videos.map { it.videoId })
+        assertEquals("Fourth song", page.videos.first().title)
+        assertEquals("third-page", page.continuation)
+    }
+
+    private fun playerResponse(
+        title: String,
+        formats: List<String>,
+    ): String =
+        """
+        {
+          "playabilityStatus": {"status": "OK"},
+          "videoDetails": {"title": "$title"},
+          "streamingData": {"adaptiveFormats": [${formats.joinToString(",")}]}
+        }
+        """.trimIndent()
+
+    private fun format(
+        itag: Int,
+        mimeType: String,
+        bitrate: Long,
+        url: String,
+    ): String {
         val escapedMime = mimeType.replace("\"", "\\\"")
         return """
             {"itag": $itag, "mimeType": "$escapedMime", "bitrate": $bitrate,
              "contentLength": 30767611, "url": "$url"}
-        """.trimIndent()
+            """.trimIndent()
     }
 
     private inline fun <reified T : Throwable> assertThrows(block: () -> Unit): T {
@@ -162,5 +265,4 @@ class YoutubeApiTest {
         }
         throw AssertionError("expected ${T::class.java.name} but nothing was thrown")
     }
-
 }

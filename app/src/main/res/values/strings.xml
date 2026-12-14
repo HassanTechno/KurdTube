@@ -1,7 +1,7 @@
 <resources>
 
-    <string name="app_name">KurdTube</string>
-    <string name="github_account">HassanTechno</string>
+    <string name="app_name" translatable="false">KurdTube</string>
+    <string name="github_account" translatable="false">HassanTechno</string>
 
     <string name="screen_search">Search</string>
     <string name="screen_library">Downloads</string>
@@ -9,6 +9,7 @@
     <string name="screen_settings">Settings</string>
 
     <string name="button_download">Download</string>
+    <string name="button_download_playlist">Download playlist</string>
 
     <string name="playlists_tab_title">Playlists</string>
     <string name="playlists_button_create">Create Playlist</string>
@@ -52,6 +53,12 @@
     <string name="toast_download_completed">Song added to Downloads.</string>
     <string name="toast_download_unavailable">Could not prepare this video for download. Change your VPN/network or try another video.</string>
     <string name="toast_already_downloaded">This song is already in Downloads.</string>
+    <string name="toast_playlist_unavailable">Could not load this playlist. Change your VPN/network or try another playlist.</string>
+    <string name="toast_playlist_download_completed">Playlist added to Downloads.</string>
+    <string name="toast_playlist_download_partial">Playlist added to Downloads, but %1$d songs could not be downloaded.</string>
+    <string name="toast_playlist_download_failed">No song could be downloaded from this playlist.</string>
+    <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_preparing">Preparing…</string>
 
     <string name="notification_channel_download_progress">Download progress</string>
     <string name="notification_channel_download_progress_description">Shows the progress of the current download.</string>
@@ -153,7 +160,7 @@
 
     <string name="language_english">English</string>
     <string name="language_kurdish_sorani">Kurdish (Sorani)</string>
-    <string name="language_persian">Persian</string>
+    <string name="language_kurdish_kurmanji">Kurdish (Kurmanji)</string>
 
     <string name="settings_button_reset">Reset Settings</string>
 

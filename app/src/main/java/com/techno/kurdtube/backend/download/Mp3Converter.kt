@@ -14,7 +14,6 @@ import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteOrder
 
-
 /**
  * Turns a downloaded YouTube audio stream (AAC in MP4 or Opus in WebM) into an MP3 file.
  *
@@ -23,10 +22,11 @@ import java.nio.ByteOrder
  * from its background download thread.
  */
 object Mp3Converter {
-
     private const val TIMEOUT_US = 10_000L
-    private const val OUTPUT_BITRATE_KBPS = 192
     private const val OUTPUT_BUFFER_SIZE = 64 * 1024
+
+    /** Highest MP3 bitrate; normal YouTube audio is 44.1/48 kHz and supports it. */
+    private const val OUTPUT_BITRATE_KBPS = 320
 
     /**
      * @return true when [output] now contains a complete MP3 file.
@@ -36,9 +36,8 @@ object Mp3Converter {
         source: ParcelFileDescriptor,
         output: OutputStream,
         shouldCancel: () -> Boolean = { false },
-        onProgress: (percent: Float) -> Unit = {}
+        onProgress: (percent: Float) -> Unit = {},
     ): Boolean {
-
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         var encoder: AndroidLame? = null
@@ -47,22 +46,24 @@ object Mp3Converter {
         try {
             extractor.setDataSource(source.fileDescriptor)
 
-            val trackIndex = (0 until extractor.trackCount).firstOrNull { index ->
-                val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
-                mime?.startsWith("audio/") == true
-            } ?: throw IOException("the file has no audio track")
+            val trackIndex =
+                (0 until extractor.trackCount).firstOrNull { index ->
+                    val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
+                    mime?.startsWith("audio/") == true
+                } ?: throw IOException("the file has no audio track")
 
             extractor.selectTrack(trackIndex)
 
             val inputFormat = extractor.getTrackFormat(trackIndex)
-            val inputMime = inputFormat.getString(MediaFormat.KEY_MIME)
-                ?: throw IOException("the audio track has no mime type")
+            val inputMime =
+                inputFormat.getString(MediaFormat.KEY_MIME)
+                    ?: throw IOException("the audio track has no mime type")
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                //the encoder needs signed 16 bit samples, not float
+                // the encoder needs signed 16 bit samples, not float
                 inputFormat.setInteger(
                     MediaFormat.KEY_PCM_ENCODING,
-                    AudioFormat.ENCODING_PCM_16BIT
+                    AudioFormat.ENCODING_PCM_16BIT,
                 )
             }
 
@@ -73,8 +74,9 @@ object Mp3Converter {
                     0L
                 }
 
-            var channels = intOr(inputFormat, MediaFormat.KEY_CHANNEL_COUNT, 2)
-                .coerceIn(1, 2)
+            var channels =
+                intOr(inputFormat, MediaFormat.KEY_CHANNEL_COUNT, 2)
+                    .coerceIn(1, 2)
             var sampleRate = intOr(inputFormat, MediaFormat.KEY_SAMPLE_RATE, 44100)
 
             decoder = MediaCodec.createDecoderByType(inputMime)
@@ -93,11 +95,12 @@ object Mp3Converter {
 
                     if (inputIndex >= 0) {
                         val inputBuffer = decoder.getInputBuffer(inputIndex)
-                        val size = if (inputBuffer != null) {
-                            extractor.readSampleData(inputBuffer, 0)
-                        } else {
-                            -1
-                        }
+                        val size =
+                            if (inputBuffer != null) {
+                                extractor.readSampleData(inputBuffer, 0)
+                            } else {
+                                -1
+                            }
 
                         if (size < 0) {
                             decoder.queueInputBuffer(
@@ -105,7 +108,7 @@ object Mp3Converter {
                                 0,
                                 0,
                                 0,
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
                             )
                             inputDone = true
                         } else {
@@ -114,7 +117,7 @@ object Mp3Converter {
                                 0,
                                 size,
                                 extractor.sampleTime,
-                                0
+                                0,
                             )
                             extractor.advance()
                         }
@@ -122,21 +125,24 @@ object Mp3Converter {
                 }
 
                 when (val outputIndex = decoder.dequeueOutputBuffer(bufferInfo, TIMEOUT_US)) {
-
-                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        Unit
+                    }
 
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val outputFormat = decoder.outputFormat
-                        sampleRate = intOr(
-                            outputFormat,
-                            MediaFormat.KEY_SAMPLE_RATE,
-                            sampleRate
-                        )
-                        channels = intOr(
-                            outputFormat,
-                            MediaFormat.KEY_CHANNEL_COUNT,
-                            channels
-                        ).coerceIn(1, 2)
+                        sampleRate =
+                            intOr(
+                                outputFormat,
+                                MediaFormat.KEY_SAMPLE_RATE,
+                                sampleRate,
+                            )
+                        channels =
+                            intOr(
+                                outputFormat,
+                                MediaFormat.KEY_CHANNEL_COUNT,
+                                channels,
+                            ).coerceIn(1, 2)
 
                         encoder?.close()
                         encoder = createEncoder(sampleRate, channels)
@@ -155,23 +161,26 @@ object Mp3Converter {
                                 outputBuffer.position(bufferInfo.offset)
                                 outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
 
-                                //Android media buffers are little endian 16 bit PCM
+                                // Android media buffers are little endian 16 bit PCM
                                 val pcm = ShortArray(bufferInfo.size / 2)
-                                outputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+                                outputBuffer
+                                    .order(ByteOrder.LITTLE_ENDIAN)
                                     .asShortBuffer()
                                     .get(pcm)
 
                                 val frames = pcm.size / channels
 
                                 if (frames > 0) {
-                                    val mp3Buffer = ByteArray(
-                                        MP3_BUFFER_HEADROOM + frames * 5 / 4
-                                    )
-                                    val encoded = encoder!!.encodeBufferInterLeaved(
-                                        pcm,
-                                        frames,
-                                        mp3Buffer
-                                    )
+                                    val mp3Buffer =
+                                        ByteArray(
+                                            MP3_BUFFER_HEADROOM + frames * 5 / 4,
+                                        )
+                                    val encoded =
+                                        encoder!!.encodeBufferInterLeaved(
+                                            pcm,
+                                            frames,
+                                            mp3Buffer,
+                                        )
 
                                     if (encoded < 0) {
                                         throw IOException("LAME could not encode ($encoded)")
@@ -182,7 +191,8 @@ object Mp3Converter {
                             }
 
                             if (durationUs > 0L) {
-                                val percent = bufferInfo.presentationTimeUs.toFloat() /
+                                val percent =
+                                    bufferInfo.presentationTimeUs.toFloat() /
                                         durationUs
                                 onProgress(percent.coerceIn(0f, 1f))
                             }
@@ -190,7 +200,8 @@ object Mp3Converter {
 
                         decoder.releaseOutputBuffer(outputIndex, false)
 
-                        val endOfStream = bufferInfo.flags and
+                        val endOfStream =
+                            bufferInfo.flags and
                                 MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         if (endOfStream) outputDone = true
                     }
@@ -217,30 +228,46 @@ object Mp3Converter {
         }
     }
 
-    private fun intOr(format: MediaFormat, key: String, fallback: Int): Int {
-        return try {
+    private fun intOr(
+        format: MediaFormat,
+        key: String,
+        fallback: Int,
+    ): Int =
+        try {
             if (format.containsKey(key)) format.getInteger(key) else fallback
         } catch (error: Exception) {
             fallback
         }
-    }
 
-    private fun createEncoder(sampleRate: Int, channels: Int): AndroidLame {
-        return LameBuilder()
+    private fun createEncoder(
+        sampleRate: Int,
+        channels: Int,
+    ): AndroidLame =
+        LameBuilder()
             .setInSampleRate(sampleRate)
             .setOutSampleRate(sampleRate)
             .setOutChannels(channels)
-            .setOutBitrate(OUTPUT_BITRATE_KBPS)
+            .setOutBitrate(outputBitrate(sampleRate))
             .setMode(
-                if (channels > 1) LameBuilder.Mode.JSTEREO else LameBuilder.Mode.MONO
+                if (channels > 1) LameBuilder.Mode.JSTEREO else LameBuilder.Mode.MONO,
             )
             // LAME quality 0 is the slowest (best) psychoacoustic search, 9 the
-            // fastest. 5 is a good speed/size trade-off at a fixed 192 kbps and
-            // keeps the MP3 preparation from dominating the download time.
+            // fastest. 5 keeps the MP3 preparation from dominating the download
+            // time; at 320 kbps the encoder is not the quality bottleneck.
             .setQuality(5)
             .setVbrMode(LameBuilder.VbrMode.VBR_OFF)
             .build()
-    }
+
+    /**
+     * 320 kbps is only valid for 32/44.1/48 kHz. Older MPEG-2/2.5 modes cap the
+     * bitrate, so a rare low-sample-rate source gets the highest valid rate.
+     */
+    private fun outputBitrate(sampleRate: Int): Int =
+        when {
+            sampleRate >= 32_000 -> OUTPUT_BITRATE_KBPS
+            sampleRate >= 16_000 -> 160
+            else -> 64
+        }
 
     /** LAME asks for 1.25 * samples + 7200 bytes of room for one encode call. */
     private const val MP3_BUFFER_HEADROOM = 7200 + 16

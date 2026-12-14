@@ -1,0 +1,167 @@
+<resources>
+
+    <string name="screen_search">Lêgerîn</string>
+    <string name="screen_library">Daxistin</string>
+    <string name="screen_player">Lêder</string>
+    <string name="screen_settings">Mîheng</string>
+
+    <string name="button_download">Daxîne</string>
+    <string name="button_download_playlist">Lîsteya lêdanê daxîne</string>
+
+    <string name="playlists_tab_title">Lîsteyên lêdanê</string>
+    <string name="playlists_button_create">Lîsteya lêdanê çêbike</string>
+    <string name="playlists_cover">Berg</string>
+    <string name="playlists_empty">Ti lîsteya lêdanê nehat dîtin.</string>
+    <string name="playlists_back">Veger</string>
+
+    <string name="songs_tab_title">Stran</string>
+    <string name="songs_button_shuffleplay">Lêdana tevlihev</string>
+    <string name="songs_cover">Berg</string>
+    <string name="songs_empty">Ti stran nehat dîtin.</string>
+
+    <string name="player_playpause">Lêdan/Rawestandin</string>
+    <string name="player_previous">Berê</string>
+    <string name="player_next">Pêşve</string>
+    <string name="player_shuffle">Tevlihev</string>
+    <string name="player_repeat">Dubare</string>
+
+    <string name="dialog_permissions_title">Destûr pêwîst e</string>
+    <string name="dialog_permissions_button_deny">Red bike</string>
+    <string name="dialog_permissions_button_allow">Destûr bide</string>
+
+    <string name="permission_description_internet">Lêgerîna stranê destûra %s hewce dike.</string>
+    <string name="permission_description_write">Daxistina stranê destûra %s hewce dike.</string>
+    <string name="permission_description_read">Barkirina stranên hatine daxistin destûra %s hewce dike.</string>
+    <string name="permission_description_foreground">Lêdana muzîkê destûra %s hewce dike.</string>
+
+    <string name="toast_app_permission_request_denied">Bê vê destûrê sepan naxebite.</string>
+
+    <string name="dialog_file_permission_request">Ji kerema xwe destûra guherandina vê pelê bide.</string>
+    <string name="toast_file_permission_request_denied">Bê destûr ev pel nayê guherandin.</string>
+
+    <string name="dialog_download_title">Tê daxistin</string>
+    <string name="dialog_download_error">Çewtiyek çêbû. Dîsa biceribîne.</string>
+    <string name="dialog_download_progress">%.1f MB</string>
+    <string name="dialog_download_speed">%.1f MB/s</string>
+    <string name="dialog_download_button_cancel">Daxistinê betal bike</string>
+    <string name="dialog_download_button_hide">Veşêre</string>
+    <string name="toast_download_hidden">Daxistin di paşnavê de berdewam dike.</string>
+    <string name="toast_download_preparing">Daxistin qediya. Stran tê amadekirin…</string>
+    <string name="toast_download_completed">Stran li Daxistinê hate zêdekirin.</string>
+    <string name="toast_download_unavailable">Ev vîdyo bo daxistinê nehat amadekirin. VPN an tora xwe biguherîne an vîdyoyeke din biceribîne.</string>
+    <string name="toast_already_downloaded">Ev stran jixwe di Daxistinê de ye.</string>
+    <string name="toast_playlist_unavailable">Ev lîsteya lêdanê nehat barkirin. VPN an tora xwe biguherîne an lîsteyeke din biceribîne.</string>
+    <string name="toast_playlist_download_completed">Lîsteya lêdanê li Daxistinê hate zêdekirin.</string>
+    <string name="toast_playlist_download_partial">Lîsteya lêdanê li Daxistinê hate zêdekirin, lê %1$d stran nehatin daxistin.</string>
+    <string name="toast_playlist_download_failed">Ji vê lîsteya lêdanê ti stran nehat daxistin.</string>
+    <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_preparing">Tê amadekirin…</string>
+
+    <string name="notification_channel_download_progress">Pêşveçûna daxistinê</string>
+    <string name="notification_channel_download_progress_description">Pêşveçûna daxistina heyî nîşan dide.</string>
+    <string name="notification_channel_download_complete">Daxistinên qediyayî</string>
+    <string name="notification_channel_download_complete_description">Dema stranek tê daxistin agahdarî dide te.</string>
+    <string name="notification_download_title">Stran tê daxistin</string>
+    <string name="notification_download_in_progress">Tê daxistin…</string>
+    <string name="notification_download_preparing">Stran tê amadekirin…</string>
+    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f MB</string>
+    <string name="notification_download_completed_title">Daxistin qediya</string>
+    <string name="notification_download_completed_text">%1$s li Daxistinê hate zêdekirin.</string>
+    <string name="notification_download_cancel">Betal bike</string>
+
+    <string name="dialog_share_download_title">Vîdyo bê daxistin?</string>
+    <string name="dialog_button_cancel">Betal bike</string>
+    <string name="toast_share_no_youtube_link">Girêdana YouTube nehat dîtin.</string>
+
+    <string name="dialog_edit_song_title">Stranê biguherîne</string>
+    <string name="dialog_edit_song_button_delete">Jê bibe</string>
+    <string name="dialog_edit_song_button_save">Tomar bike</string>
+    <string name="dialog_edit_song_label_title">Nav</string>
+    <string name="dialog_edit_song_label_artist">Hunermend</string>
+
+    <string name="dialog_update_title">Nûvekirin heye</string>
+    <string name="dialog_update_button_cancel">Paşê</string>
+    <string name="dialog_update_button_open">Rûpela daxistinê veke</string>
+    <string name="dialog_update_button_download">Daxîne</string>
+    <string name="dialog_update_button_install">Saz bike</string>
+    <string name="dialog_update_button_retry">Dîsa biceribîne</string>
+    <string name="dialog_update_downloading">Tê daxistin… %1$d%%</string>
+    <string name="dialog_update_downloading_unknown">Tê daxistin…</string>
+    <string name="dialog_update_download_failed">Nûvekirin nehat daxistin.</string>
+    <string name="dialog_update_checksum_failed">Pela hatî daxistin xera ye. Dîsa biceribîne.</string>
+    <string name="dialog_update_install_permission">Destûrê bide KurdTube ku vê nûvekirinê saz bike, paşê vegere sepanê.</string>
+
+    <string name="dialog_create_playlist_title">Lîsteya lêdanê çêbike</string>
+    <string name="dialog_create_playlist_button_create">Çêbike</string>
+    <string name="dialog_create_playlist_button_cancel">Betal bike</string>
+
+    <string name="dialog_edit_playlist_title">Lîsteya lêdanê biguherîne</string>
+    <string name="dialog_edit_playlist_button_delete">Jê bibe</string>
+    <string name="dialog_edit_playlist_button_save">Tomar bike</string>
+    <string name="dialog_edit_playlist_button_cancel">Betal bike</string>
+
+    <string name="dialog_createedit_playlist_label_name">Navê lîsteya lêdanê</string>
+    <string name="dialog_createedit_playlist_title_selected">Stranên hilbijartî: %d</string>
+    <string name="dialog_createedit_playlist_button_select_all">Hemûyan hilbijêre</string>
+
+    <string name="toast_back_button_close">Ji bo girtina sepanê dîsa bikirtîne.</string>
+    <string name="toast_coming_soon">Di demeke nêzîk de.</string>
+
+    <string name="setting_category_downloads">Daxistin</string>
+    <string name="setting_category_theme">Reng</string>
+    <string name="setting_category_browser">Gerok</string>
+    <string name="setting_category_app">Sepan</string>
+
+    <string name="setting_title_playsongafterdownload">Piştî daxistinê stranê lêde</string>
+    <string name="setting_description_playsongafterdownload">Hema ku daxistin qediya, stran di lêderê de vedibe.</string>
+
+    <string name="setting_title_autodownload">Daxistina xweber</string>
+    <string name="setting_description_autodownload">Hema ku tu li vîdyoyekê bikirtînî, daxistin dest pê dike.</string>
+
+    <string name="setting_title_downloadbuffer">Bûfera daxistinê</string>
+    <string name="setting_description_downloadbuffer">Guherandina vê nirxê dibe ku daxistinê zûtir an hêdîtir bike (an jî bi tevahî xera bike). Nirx bi kîlobayt e.</string>
+
+    <string name="setting_title_theme">Reng</string>
+    <string name="setting_description_theme">Di navbera moda tarî an ronî de hilbijêre.</string>
+
+    <string name="setting_title_resetbrowser">Gerokê paqij bike</string>
+    <string name="setting_description_resetbrowser">Kaşê gerokê û kukiyan paqij bike.</string>
+
+    <string name="setting_title_publicproxy">Proksiyên geroka giştî bikar bîne</string>
+    <string name="setting_description_publicproxy">Bi awayekî standard girtî ye. Dema çalak be, ji GitHubê lîsteyeke proksiyên giştî tê barkirin û trafîka gerokê di wan re derbas dibe. Xwediyên van proksiyan dikarin trafîka te bibînin an biguherînin. Tenê heke baweriya te bi wan hebe çalak bike.</string>
+
+    <string name="proxy_loading">Proksiyên giştî têne amadekirin…</string>
+    <string name="proxy_loading_description">Lîsteya proksiyan ji înternetê tê girtin. Dibe ku çend çirkeyan bigire.</string>
+    <string name="proxy_unavailable">Lîsteyeke proksiyên xebatkar nehat barkirin.</string>
+
+    <string name="browser_error_title">YouTube venebû</string>
+    <string name="browser_error_description">Rûpel nehat barkirin. Girêdana înternetê kontrol bike. Heke YouTube li torê te sînordar e, VPN an proksiya giştî veke û dîsa biceribîne.</string>
+    <string name="browser_error_detail">%1$s (kod %2$d)</string>
+    <string name="browser_error_retry">Dîsa biceribîne</string>
+    <string name="browser_error_open_browser">Di gerokê de veke</string>
+    <string name="browser_error_enable_proxy">Proksiya giştî bikar bîne</string>
+    <string name="browser_error_disable_proxy">Proksiyê bigire</string>
+
+    <string name="setting_title_kurdishonlysearch">Tenê muzîka kurdî</string>
+    <string name="setting_description_kurdishonlysearch">Rûpela lêgerînê bi muzîka kurdî ya hemû zaravayan (Kurmancî, Soranî, Badînî, Goranî, Zazakî, …) vedibe.</string>
+
+    <string name="setting_title_updates">Nûvekirin</string>
+    <string name="setting_description_updates">Dema sepanê vedibe, nûvekirinan kontrol bike.</string>
+
+    <string name="setting_title_language">Ziman</string>
+    <string name="setting_description_language">Zimanê sepanê hilbijêre.</string>
+
+    <string name="setting_theme_option_auto">Xweber</string>
+    <string name="setting_theme_option_dark">Tarî</string>
+    <string name="setting_theme_option_light">Ronî</string>
+
+    <string name="language_english">Îngilîzî</string>
+    <string name="language_kurdish_sorani">Kurdî (Soranî)</string>
+    <string name="language_kurdish_kurmanji">Kurdî (Kurmancî)</string>
+
+    <string name="settings_button_reset">Mîhengan vegerîne</string>
+
+    <string name="settings_developer_credit">Pêşvebirî ji aliyê Hassan Techno</string>
+    <string name="settings_version">Guherto %1$s</string>
+
+</resources>

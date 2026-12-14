@@ -14,7 +14,9 @@ import com.techno.kurdtube.backend.analytics.AnalyticsManager
 import com.techno.kurdtube.backend.download.YoutubeApi
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
 import com.techno.kurdtube.backend.download.YoutubeDownloadManager
+import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
 import com.techno.kurdtube.backend.library.LibraryManager
+import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.locale.AppLanguage
 import com.techno.kurdtube.backend.locale.LocaleManager
 import com.techno.kurdtube.backend.permission.AppPermissionManager
@@ -106,6 +108,8 @@ class MainViewModel(
 
     private var downloadInfoState by mutableStateOf(null as YoutubeDownloadInfo?)
 
+    private var playlistInfoState by mutableStateOf(null as YoutubePlaylistDownloadInfo?)
+
     private val autoDownloadUrls = mutableListOf<String>()
 
     /** Video shared from YouTube that the user can confirm for download. */
@@ -115,8 +119,26 @@ class MainViewModel(
     private var pendingSharedVideoId: String? = null
     private var pendingDownload = false
     private var pendingDownloadInfo: YoutubeDownloadInfo? = null
+    private var pendingPlaylistInfo: YoutubePlaylistDownloadInfo? = null
 
     fun hasFoundDownloadInfo(): Boolean = downloadInfoState != null
+
+    fun hasFoundPlaylistInfo(): Boolean = playlistInfoState != null
+
+    /**
+     * The playlist page that the browser currently shows. The full video list is
+     * resolved when the user taps "Download playlist", so opening a playlist does
+     * not start a chain of network requests.
+     */
+    fun updatePlaylistInfo(playlistInfo: YoutubePlaylistDownloadInfo?) {
+        if (playlistInfo?.playlistId == playlistInfoState?.playlistId &&
+            playlistInfo?.title == playlistInfoState?.title
+        ) {
+            return
+        }
+
+        playlistInfoState = playlistInfo
+    }
 
     fun updateDownloadInfo(downloadInfo: YoutubeDownloadInfo?) {
         if (downloadInfoState == downloadInfo) return
@@ -163,13 +185,14 @@ class MainViewModel(
 
     // download ==========================================
 
-    val downloadManager = YoutubeDownloadManager(
-        getAppContext(),
-        libraryManager.songManager,
-        isProxyEnabled = { isPublicProxyEnabled() },
-        findProxy = { publicProxyManager.findDownloadProxy() },
-        invalidateProxy = { publicProxyManager.invalidateDownloadProxy() }
-    )
+    val downloadManager =
+        YoutubeDownloadManager(
+            getAppContext(),
+            libraryManager.songManager,
+            isProxyEnabled = { isPublicProxyEnabled() },
+            findProxy = { publicProxyManager.findDownloadProxy() },
+            invalidateProxy = { publicProxyManager.invalidateDownloadProxy() },
+        )
 
     fun startDownload() {
         val downloadInfo = downloadInfoState ?: return
@@ -185,11 +208,13 @@ class MainViewModel(
         if (permissionManager.getMissingPermission() != null) {
             pendingDownload = true
             pendingDownloadInfo = downloadInfo
+            pendingPlaylistInfo = null
             return
         }
 
         pendingDownload = false
         pendingDownloadInfo = null
+        pendingPlaylistInfo = null
         pendingSharedVideoId = null
         shareDownloadPrompt = null
 
@@ -220,12 +245,97 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Downloads every song of the playlist that the browser currently shows and adds
+     * the result as a new playlist with the same name. The downloaded songs are
+     * hidden from the Songs tab but remain playable through that playlist.
+     */
+    fun startPlaylistDownload() {
+        val playlistInfo = playlistInfoState ?: return
+
+        if (downloadManager.isBusy()) return
+
+        if (permissionManager.getMissingPermission() != null) {
+            pendingDownload = true
+            pendingPlaylistInfo = playlistInfo
+            pendingDownloadInfo = null
+            return
+        }
+
+        pendingDownload = false
+        pendingDownloadInfo = null
+        pendingPlaylistInfo = null
+        pendingSharedVideoId = null
+        shareDownloadPrompt = null
+
+        val bufferBytes = settingManager.getSetting(Setting.DOWNLOAD_BUFFER).toInt() * 1000L
+        val downloadedSongs = mutableListOf<Song>()
+        val downloadedUris = mutableListOf<String>()
+
+        analyticsManager.logDownloadStarted()
+
+        downloadManager.startPlaylist(
+            playlistInfo = playlistInfo,
+            bufferBytes = bufferBytes,
+            onSongDownloaded = { song, videoId, removedUris ->
+                libraryManager.addToSongs(song, removedUris)
+                libraryManager.hideSongsFromSongsTab(listOf(song))
+                libraryManager.databaseManager.writeLine("${song.contentUri} $videoId")
+
+                downloadedSongs.add(song)
+                downloadedUris.add(song.contentUri.toString())
+                analyticsManager.logDownloadCompleted()
+            },
+            onFinished = { downloaded, failed ->
+                val downloadState = downloadManager.getDownloadState()
+                val playlistName =
+                    downloadState.playlistName.ifBlank { playlistInfo.title }
+
+                if (downloaded == 0) {
+                    showToast(R.string.toast_playlist_download_failed)
+                    downloadState.finishPlaylist()
+                    return@startPlaylist
+                }
+
+                libraryManager.createPlaylist(playlistName, downloadedUris) { playlist ->
+                    when {
+                        playlist == null -> {
+                            // Without the playlist the hidden songs would be
+                            // unreachable, so show them in the Songs tab again.
+                            libraryManager.showSongsInSongsTab(downloadedSongs)
+                            showToast(R.string.toast_playlist_download_failed)
+                        }
+
+                        failed > 0 -> {
+                            showToast(R.string.toast_playlist_download_partial, failed)
+                        }
+
+                        else -> {
+                            showToast(R.string.toast_playlist_download_completed)
+                        }
+                    }
+
+                    downloadState.finishPlaylist()
+                }
+            },
+        )
+    }
+
     /** Starts a download that was waiting for the storage permission. */
     fun continuePendingDownload() {
         if (!pendingDownload) return
         pendingDownload = false
 
-        // resume the exact video that was requested, even if the browser moved on
+        // resume the exact video/playlist that was requested, even if the browser moved on
+        val playlistInfo = pendingPlaylistInfo
+        pendingPlaylistInfo = null
+
+        if (playlistInfo != null) {
+            playlistInfoState = playlistInfo
+            startPlaylistDownload()
+            return
+        }
+
         pendingDownloadInfo?.let { downloadInfoState = it }
         pendingDownloadInfo = null
 
@@ -350,6 +460,13 @@ class MainViewModel(
     fun showToast(stringId: Int) {
         // the application context has the system locale, so resolve the string with the app language
         showToast(LocaleManager.wrap(getAppContext()).getString(stringId))
+    }
+
+    fun showToast(
+        stringId: Int,
+        vararg args: Any,
+    ) {
+        showToast(LocaleManager.wrap(getAppContext()).getString(stringId, *args))
     }
 
     fun showToast(text: String) {

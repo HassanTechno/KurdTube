@@ -20,7 +20,6 @@ import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.library.Playlist
 import com.techno.kurdtube.backend.library.Song
 
-
 @ExperimentalFoundationApi
 @ExperimentalMaterial3Api
 @Composable
@@ -34,31 +33,29 @@ fun PlaylistsComponent(
     onClickSong: (song: Song) -> Unit,
     onLongClickSong: (song: Song) -> Unit,
     onClickShufflePlay: () -> Unit,
-    onClickBack: () -> Unit
+    onClickBack: () -> Unit,
+    pendingPlaylistName: String? = null,
 ) {
-
     if (selectedPlaylist == null) {
-
         PlaylistListComponent(
             playlists = playlists,
             onClickPlaylist = onClickPlaylist,
             onLongClickPlaylist = onLongClickPlaylist,
-            onClickCreate = onClickCreate
+            onClickCreate = onClickCreate,
+            pendingPlaylistName = pendingPlaylistName,
         )
-
     } else {
-
         BackHandler(onBack = onClickBack)
 
         Column {
-
             Text(
                 text = selectedPlaylist.name,
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
             )
 
             SongsComponent(
@@ -67,11 +64,9 @@ fun PlaylistsComponent(
                 onClickSong = onClickSong,
                 onLongClickSong = onLongClickSong,
                 onClickShufflePlay = onClickShufflePlay,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
-
         }
-
     }
 }
 
@@ -82,53 +77,62 @@ private fun PlaylistListComponent(
     playlists: List<Playlist>,
     onClickPlaylist: (playlist: Playlist) -> Unit,
     onLongClickPlaylist: (playlist: Playlist) -> Unit,
-    onClickCreate: () -> Unit
+    onClickCreate: () -> Unit,
+    pendingPlaylistName: String? = null,
 ) {
     Box {
-
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 4.dp)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 4.dp),
         ) {
-            items(playlists) { playlist ->
+            if (pendingPlaylistName != null &&
+                playlists.none { it.name == pendingPlaylistName }
+            ) {
+                item(key = "pending-playlist") {
+                    PendingPlaylistComponent(
+                        name = pendingPlaylistName,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                }
+            }
+
+            items(playlists, key = { it.uri.toString() }) { playlist ->
 
                 PlaylistElementComponent(
                     playlist = playlist,
                     onClick = { onClickPlaylist(playlist) },
                     onLongClick = { onLongClickPlaylist(playlist) },
-                    modifier = Modifier.padding(4.dp)
+                    modifier = Modifier.padding(4.dp),
                 )
-
             }
         }
 
         FloatingActionButton(
             onClick = onClickCreate,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.icon_create),
-                contentDescription = stringResource(id = R.string.playlists_button_create)
+                contentDescription = stringResource(id = R.string.playlists_button_create),
             )
         }
 
-        if (playlists.isEmpty()) {
-
+        if (playlists.isEmpty() && pendingPlaylistName == null) {
             Text(
                 text = stringResource(id = R.string.playlists_empty),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .alpha(0.75f)
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .alpha(0.75f),
             )
-
         }
-
     }
 }
-
 
 @ExperimentalFoundationApi
 @Composable
@@ -136,7 +140,7 @@ private fun PlaylistElementComponent(
     playlist: Playlist,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ClickableListItemComponent(
         modifier = modifier,
@@ -150,8 +154,8 @@ private fun PlaylistElementComponent(
                 painter = painterResource(id = R.drawable.icon_playlist),
                 colorFilter = ColorFilter.tint(color = MaterialTheme.colorScheme.primary),
                 contentDescription = stringResource(id = R.string.playlists_cover),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(32.dp),
             )
-        }
+        },
     )
 }

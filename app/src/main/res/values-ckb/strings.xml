@@ -6,6 +6,7 @@
     <string name="screen_settings">ڕێکخستنەکان</string>
 
     <string name="button_download">داگرتن</string>
+    <string name="button_download_playlist">لیستی لێدان دابگرە</string>
 
     <string name="playlists_tab_title">لیستەکانی لێدان</string>
     <string name="playlists_button_create">دروستکردنی لیستی لێدان</string>
@@ -61,6 +62,12 @@
     <string name="notification_download_completed_text">%1$s زیادکرا بۆ داگرتنەکان.</string>
     <string name="notification_download_cancel">پاشگەزبوون</string>
     <string name="toast_download_unavailable">ئەم ڤیدیۆیە بۆ داگرتن ئامادە نەبوو. ڤی پی ئێن یان تۆڕ بگۆڕە یان ڤیدیۆیەکی تر تاقی بکەرەوە.</string>
+    <string name="toast_playlist_unavailable">نەتوانرا ئەم لیستی لێدانە باربکرێت. ڤی پی ئێن یان تۆڕەکەت بگۆڕە یان لیستێکی لێدانی تر تاقی بکەرەوە.</string>
+    <string name="toast_playlist_download_completed">لیستی لێدان زیادکرا بۆ داگرتنەکان.</string>
+    <string name="toast_playlist_download_partial">لیستی لێدان زیادکرا بۆ داگرتنەکان، بەڵام %1$d گۆرانی نەتوانرا دابگیرێت.</string>
+    <string name="toast_playlist_download_failed">هیچ گۆرانییەک لەم لیستی لێدانە نەتوانرا دابگیرێت.</string>
+    <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_preparing">ئامادە دەکرێت…</string>
 
     <string name="dialog_share_download_title">داگرتنی ڤیدیۆ؟</string>
     <string name="dialog_button_cancel">پاشگەزبوونەوە</string>
@@ -132,7 +139,7 @@
 
     <string name="language_english">ئینگلیزی</string>
     <string name="language_kurdish_sorani">کوردی (سۆرانی)</string>
-    <string name="language_persian">فارسی</string>
+    <string name="language_kurdish_kurmanji">کوردی (کورمانجی)</string>
 
     <string name="settings_button_reset">سفرکردنەوەی ڕێکخستنەکان</string>
 

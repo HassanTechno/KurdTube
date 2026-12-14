@@ -20,19 +20,17 @@ class YoutubeDownloadManager(
     /** Blocking: returns a proxy that can reach YouTube, null when none works. */
     private val findProxy: () -> Proxy? = { null },
     /** Drops the cached proxy after a failed proxied download. */
-    private val invalidateProxy: () -> Unit = {}
+    private val invalidateProxy: () -> Unit = {},
 ) {
-
     private val downloadState = YoutubeDownloadState()
 
-    fun getDownloadState(): YoutubeDownloadState {
-        return downloadState
-    }
+    fun getDownloadState(): YoutubeDownloadState = downloadState
 
-    /** True while bytes are downloaded or the MP3 conversion is still running. */
-    fun isBusy(): Boolean {
-        return downloadState.active || processing
-    }
+    /**
+     * True while bytes are downloaded, the MP3 conversion is still running, or a
+     * downloaded playlist has not been added to the library yet.
+     */
+    fun isBusy(): Boolean = downloadState.active || processing || downloadState.playlistName.isNotBlank()
 
     private var downloadThread: Future<*>? = null
     private var lastFileUri: Uri? = null
@@ -50,179 +48,430 @@ class YoutubeDownloadManager(
     fun start(
         downloadInfo: YoutubeDownloadInfo,
         bufferBytes: Long,
-        onSuccess: (song: Song, removedUris: Set<Uri>) -> Unit
+        onSuccess: (song: Song, removedUris: Set<Uri>) -> Unit,
     ) {
-        //only one download at a time
-        if (downloadState.active || processing) return
+        // only one download at a time
+        if (isBusy()) return
 
         val download = YoutubeDownload(downloadInfo)
+        val videoId = YoutubeApi.extractVideoId(downloadInfo.videoUrl.toString())
 
+        prepareDownload(download, download.fileName)
+
+        downloadThread =
+            async {
+                val removedUris = mutableSetOf<Uri>()
+
+                try {
+                    val song =
+                        downloadSong(
+                            downloadInfo = downloadInfo,
+                            videoId = videoId,
+                            bufferBytes = bufferBytes,
+                            removedUris = removedUris,
+                            proxy = null,
+                            closeDialogWhenProcessing = true,
+                        )
+
+                    // Post the "download complete" notification only after the MP3
+                    // is ready and the song can be handed to the library.
+                    DownloadService.complete(
+                        context,
+                        song.title.ifBlank { download.fileName },
+                    )
+
+                    sync { onSuccess(song, removedUris.toSet()) }
+                } catch (error: Throwable) {
+                    LOG("DOWNLOAD FAILED ${error.message}")
+                    DownloadLog.append(context, "download failed: ${error.message}")
+
+                    if (!cancelled) {
+                        sync { downloadState.fail() }
+                    }
+
+                    DownloadService.stop()
+                } finally {
+                    finishDownloadThread()
+                }
+            }
+    }
+
+    /**
+     * Downloads every video of [playlistInfo] one after another. The progress dialog
+     * stays open between the songs; [onSongDownloaded] is called on the main thread
+     * after each song is ready, and [onFinished] after the last one.
+     */
+    fun startPlaylist(
+        playlistInfo: YoutubePlaylistDownloadInfo,
+        bufferBytes: Long,
+        onSongDownloaded: (song: Song, videoId: String, removedUris: Set<Uri>) -> Unit,
+        onFinished: (downloaded: Int, failed: Int) -> Unit,
+    ) {
+        if (isBusy()) return
+
+        preparePlaylistState(playlistInfo.title)
+
+        downloadThread =
+            async {
+                var downloaded = 0
+                var failed = 0
+                var proxy: Proxy? = null
+
+                try {
+                    val playlist =
+                        resolvePlaylist(playlistInfo.playlistId) { foundProxy ->
+                            proxy = foundProxy
+                        }
+
+                    val title = playlist.title.ifBlank { playlistInfo.title }
+                    val videos = playlist.videos
+                    if (videos.isEmpty()) {
+                        throw YoutubeResolutionException("the playlist has no videos")
+                    }
+
+                    DownloadService.start(context, title)
+                    sync {
+                        downloadState.playlistName = title
+                        downloadState.fileName = title
+                        downloadState.playlistCount = videos.size
+                    }
+
+                    for ((index, video) in videos.withIndex()) {
+                        if (cancelled) break
+
+                        val stream =
+                            try {
+                                resolveStream(video.videoId, proxy) { foundProxy ->
+                                    proxy = foundProxy
+                                }
+                            } catch (error: Exception) {
+                                LOG("playlist song ${video.videoId} could not be resolved: ${error.message}")
+                                DownloadLog.append(
+                                    context,
+                                    "playlist song ${video.videoId} resolve failed: ${error.message}",
+                                )
+                                failed++
+                                continue
+                            }
+
+                        if (cancelled) break
+
+                        sync {
+                            downloadState.preparePlaylistSong(
+                                name = stream.title.ifBlank { video.title },
+                                size = stream.contentLength,
+                                index = index + 1,
+                                count = videos.size,
+                            )
+                        }
+
+                        val removedUris = mutableSetOf<Uri>()
+
+                        try {
+                            val song =
+                                downloadSong(
+                                    downloadInfo =
+                                        YoutubeDownloadInfo(
+                                            videoTitle = stream.title.ifBlank { video.title },
+                                            videoUrl =
+                                                Uri.parse(
+                                                    "https://www.youtube.com/watch?v=${video.videoId}",
+                                                ),
+                                            downloadUrl = Uri.parse(stream.downloadUrl),
+                                            mimeType = stream.mimeType,
+                                            contentLength = stream.contentLength,
+                                        ),
+                                    videoId = video.videoId,
+                                    bufferBytes = bufferBytes,
+                                    removedUris = removedUris,
+                                    proxy = proxy,
+                                    closeDialogWhenProcessing = false,
+                                )
+
+                            downloaded++
+                            sync { onSongDownloaded(song, video.videoId, removedUris.toSet()) }
+                        } catch (error: Throwable) {
+                            if (cancelled) break
+
+                            LOG("PLAYLIST SONG FAILED ${error.message}")
+                            DownloadLog.append(context, "playlist song failed: ${error.message}")
+                            failed++
+                        }
+                    }
+
+                    if (downloaded > 0) {
+                        DownloadService.complete(
+                            context,
+                            playlist.title.ifBlank { playlistInfo.title },
+                        )
+                    } else {
+                        DownloadService.stop()
+                    }
+
+                    // The remaining songs were neither downloaded nor failed when the
+                    // user cancelled; report them so the partial result is explained.
+                    if (cancelled) {
+                        failed = (videos.size - downloaded).coerceAtLeast(failed)
+                    }
+
+                    sync {
+                        downloadState.processing = false
+                        onFinished(downloaded, failed)
+                    }
+                } catch (error: Throwable) {
+                    LOG("PLAYLIST DOWNLOAD FAILED ${error.message}")
+                    DownloadLog.append(context, "playlist download failed: ${error.message}")
+
+                    DownloadService.stop()
+
+                    sync {
+                        downloadState.processing = false
+                        onFinished(0, 0)
+                    }
+                } finally {
+                    finishDownloadThread()
+                }
+            }
+    }
+
+    /** Resolves a playlist directly, then through a proxy when one is enabled. */
+    private fun resolvePlaylist(
+        playlistId: String,
+        onProxyFound: (Proxy) -> Unit,
+    ): YoutubePlaylistInfo =
+        try {
+            YoutubeApi.resolvePlaylist(playlistId)
+        } catch (directError: Exception) {
+            if (!isProxyEnabled()) throw directError
+
+            DownloadLog.append(context, "playlist resolve failed: ${directError.message}")
+            val proxy =
+                try {
+                    findProxy()
+                } catch (scanError: Exception) {
+                    LOG("playlist proxy scan failed: ${scanError.message}")
+                    null
+                } ?: throw directError
+
+            onProxyFound(proxy)
+            YoutubeApi.resolvePlaylist(playlistId, proxy)
+        }
+
+    /** Resolves one song, using the playlist proxy and scanning one when needed. */
+    private fun resolveStream(
+        videoId: String,
+        proxy: Proxy?,
+        onProxyFound: (Proxy) -> Unit,
+    ): YoutubeAudioStream =
+        try {
+            YoutubeApi.resolveAudio(videoId, proxy)
+        } catch (error: Exception) {
+            if (proxy != null || !isProxyEnabled()) throw error
+
+            val foundProxy =
+                try {
+                    findProxy()
+                } catch (scanError: Exception) {
+                    LOG("song proxy scan failed: ${scanError.message}")
+                    null
+                } ?: throw error
+
+            onProxyFound(foundProxy)
+            YoutubeApi.resolveAudio(videoId, foundProxy)
+        }
+
+    /** Resets state and starts the foreground service for a single download. */
+    private fun prepareDownload(
+        download: YoutubeDownload,
+        displayName: String,
+    ) {
         currentDownload = download
         cancelled = false
         lastReportedBytes = 0L
         lastReportTime = 0L
+        lastFileUri = null
 
-        downloadState.prepare(download.fileName, download.contentLength)
+        downloadState.prepare(displayName, download.contentLength)
 
-        //A foreground service keeps the process and the network transfer alive
-        //when the app is in the background, and hosts the progress/completion
-        //notifications. The notification's cancel action calls back into cancel().
+        // A foreground service keeps the process and the network transfer alive
+        // when the app is in the background, and hosts the progress/completion
+        // notifications. The notification's cancel action calls back into cancel().
         DownloadService.cancelHandler = { cancel() }
-        DownloadService.start(context, download.fileName)
+        DownloadService.start(context, displayName)
+    }
 
-        downloadThread = async {
-            var uri: Uri? = null
-            var current = download
-            // Intermediate files that were deleted and must disappear from the
-            // library if a concurrent refresh had already listed them.
-            val removedUris = mutableSetOf<Uri>()
+    private fun preparePlaylistState(title: String) {
+        currentDownload = null
+        cancelled = false
+        lastReportedBytes = 0L
+        lastReportTime = 0L
+        lastFileUri = null
 
-            try {
-                var currentUri = createSongFile(current)
-                uri = currentUri
+        downloadState.preparePlaylist(name = title, count = 0)
+        DownloadService.cancelHandler = { cancel() }
 
-                var written = 0L
-                var renewals = 0
+        // Keep the process alive while the playlist pages are resolved; the title is
+        // updated again when the resolved playlist name is known.
+        DownloadService.start(context, title)
+    }
 
-                // googlevideo refuses the media request when the exit IP that resolved
-                // the link differs from the one that downloads it (VPN, proxy, carrier
-                // NAT). If the public proxy is on, the whole resolve + download is
-                // retried through it once.
-                var proxy: Proxy? = null
-                var proxyScanAttempted = false
+    /**
+     * Downloads, converts and publishes one song. Throws when the song could not be
+     * downloaded; the partial file is removed first.
+     */
+    private fun downloadSong(
+        downloadInfo: YoutubeDownloadInfo,
+        videoId: String?,
+        bufferBytes: Long,
+        removedUris: MutableSet<Uri>,
+        proxy: Proxy?,
+        closeDialogWhenProcessing: Boolean,
+    ): Song {
+        var current = YoutubeDownload(downloadInfo, proxy)
+        currentDownload = current
+        lastFileUri = null
+        lastReportedBytes = 0L
+        lastReportTime = 0L
 
-                while (true) {
-                    try {
-                        written = downloadFile(current, currentUri, bufferBytes, removedUris)
-                        break
-                    } catch (error: ExpiredLinkException) {
-                        //googlevideo signs the link for the requesting IP, so a new network
-                        //path (proxy, mobile data, VPN) makes it invalid. Ask for a new one.
-                        val videoId =
-                            YoutubeApi.extractVideoId(downloadInfo.videoUrl.toString())
+        var uri: Uri? = null
 
+        try {
+            var currentUri = createSongFile(current)
+            uri = currentUri
+
+            var written = 0L
+            var renewals = 0
+            var activeProxy = proxy
+            var proxyScanAttempted = false
+
+            while (true) {
+                try {
+                    written = downloadFile(current, currentUri, bufferBytes, removedUris)
+                    break
+                } catch (error: ExpiredLinkException) {
+                    // googlevideo signs the link for the requesting IP, so a new network
+                    // path (proxy, mobile data, VPN) makes it invalid. Ask for a new one.
+                    DownloadLog.append(
+                        context,
+                        "link refused${if (activeProxy != null) " (proxy)" else " (direct)"}: " +
+                            error.message,
+                    )
+
+                    if (cancelled || videoId == null || renewals >= MAX_LINK_RENEWALS) {
                         DownloadLog.append(
                             context,
-                            "link refused${if (proxy != null) " (proxy)" else " (direct)"}: " +
-                                    error.message
+                            "download failed after $renewals renewals: ${error.message}",
                         )
+                        throw error
+                    }
 
-                        if (cancelled || videoId == null || renewals >= MAX_LINK_RENEWALS) {
-                            DownloadLog.append(
-                                context,
-                                "download failed after $renewals renewals: ${error.message}"
-                            )
-                            throw error
-                        }
-
-                        if (proxy != null) {
-                            // the proxy did not help either: drop it and go direct again
-                            invalidateProxy()
-                            DownloadLog.append(context, "proxy download failed, retrying direct")
-                            proxy = null
-                        } else if (renewals >= 1 && !proxyScanAttempted && isProxyEnabled()) {
-                            // the first renewal stays direct; only a second 403 triggers
-                            // the proxy scan, and only once per download
-                            proxyScanAttempted = true
-                            proxy = try {
+                    if (activeProxy != null) {
+                        // the proxy did not help either: drop it and go direct again
+                        invalidateProxy()
+                        DownloadLog.append(context, "proxy download failed, retrying direct")
+                        activeProxy = null
+                    } else if (renewals >= 1 && !proxyScanAttempted && isProxyEnabled()) {
+                        // the first renewal stays direct; only a second 403 triggers
+                        // the proxy scan, and only once per download
+                        proxyScanAttempted = true
+                        activeProxy =
+                            try {
                                 findProxy()
                             } catch (scanError: Exception) {
                                 LOG("download proxy scan failed: ${scanError.message}")
                                 null
                             }
 
-                            if (proxy != null) {
-                                DownloadLog.append(context, "download proxy: ${proxyLabel(proxy)}")
-                            } else {
-                                DownloadLog.append(
-                                    context,
-                                    "no working download proxy, staying direct"
-                                )
-                            }
+                        if (activeProxy != null) {
+                            DownloadLog.append(
+                                context,
+                                "download proxy: ${proxyLabel(activeProxy)}",
+                            )
+                        } else {
+                            DownloadLog.append(
+                                context,
+                                "no working download proxy, staying direct",
+                            )
                         }
+                    }
 
-                        renewals++
-                        LOG("download link expired, resolving a fresh one ($renewals, proxy=${proxy != null})")
+                    renewals++
+                    LOG("download link expired, resolving a fresh one ($renewals, proxy=${activeProxy != null})")
 
-                        val next = try {
-                            resolveDownload(videoId, proxy)
+                    val next =
+                        try {
+                            resolveDownload(videoId, activeProxy)
                         } catch (resolveError: Exception) {
-                            if (proxy == null) throw resolveError
+                            if (activeProxy == null) throw resolveError
 
                             // a broken proxy must not cost the download
                             invalidateProxy()
                             DownloadLog.append(
                                 context,
-                                "proxy resolve failed: ${resolveError.message}"
+                                "proxy resolve failed: ${resolveError.message}",
                             )
-                            proxy = null
+                            activeProxy = null
                             resolveDownload(videoId, null)
                         }
 
-                        current = next
+                    current = next
+                    currentDownload = current
 
-                        deleteIntermediate(currentUri, removedUris)
-                        lastReportedBytes = 0L
-                        currentUri = createSongFile(current)
-                        uri = currentUri
-                        reportProgress(0L, current.contentLength)
-                    }
+                    deleteIntermediate(currentUri, removedUris)
+                    lastReportedBytes = 0L
+                    currentUri = createSongFile(current)
+                    uri = currentUri
+                    reportProgress(0L, current.contentLength)
                 }
+            }
 
-                val downloadedUri = lastFileUri ?: currentUri
+            val downloadedUri = lastFileUri ?: currentUri
 
-                // The bytes are on disk. Close the progress dialog now; the MP3 is
-                // prepared in the background. The manager stays busy until it is done.
-                processing = true
-                DownloadService.showPreparing()
-                sync {
-                    downloadState.updateProgress(written, current.contentLength)
-                    downloadState.processing = true
+            // The bytes are on disk. A single download closes the progress dialog
+            // now and finishes the MP3 in the background; a playlist keeps the
+            // dialog open and only switches to the preparing state.
+            processing = true
+            DownloadService.showPreparing()
+            sync {
+                downloadState.updateProgress(written, current.contentLength)
+                downloadState.processing = true
+                if (closeDialogWhenProcessing) {
                     downloadState.finish()
                 }
+            }
 
-                val finishedUri = convertToMp3(downloadedUri, current.fileName)
+            val finishedUri =
+                convertToMp3(downloadedUri, current.fileName)
                     ?: downloadedUri
 
-                if (finishedUri != downloadedUri) {
-                    deleteIntermediate(downloadedUri, removedUris)
-                }
-
-                lastFileUri = finishedUri
-
-                val song = songManager.getSingleSong(finishedUri)
-
-                //Post the "download complete" notification only after the MP3
-                //is ready and the song can be handed to the library.
-                DownloadService.complete(
-                    context,
-                    song.title.ifBlank { current.fileName }
-                )
-
-                sync { onSuccess(song, removedUris.toSet()) }
-            } catch (error: Throwable) {
-                LOG("DOWNLOAD FAILED ${error.message}")
-                DownloadLog.append(context, "download failed: ${error.message}")
-
-                if (!cancelled) {
-                    sync { downloadState.fail() }
-                }
-
-                DownloadService.stop()
-
-                (lastFileUri ?: uri)?.let { failedUri ->
-                    async {
-                        runCatching { songManager.deleteSong(failedUri) }
-                    }
-                }
-            } finally {
-                processing = false
-                DownloadService.cancelHandler = null
-                DownloadService.stop()
-                sync { downloadState.processing = false }
-                currentDownload = null
+            if (finishedUri != downloadedUri) {
+                deleteIntermediate(downloadedUri, removedUris)
             }
+
+            lastFileUri = finishedUri
+
+            return songManager.getSingleSong(finishedUri)
+        } catch (error: Throwable) {
+            (lastFileUri ?: uri)?.let { failedUri ->
+                async {
+                    runCatching { songManager.deleteSong(failedUri) }
+                }
+            }
+
+            throw error
+        } finally {
+            processing = false
+            sync { downloadState.processing = false }
+            currentDownload = null
         }
+    }
+
+    private fun finishDownloadThread() {
+        processing = false
+        DownloadService.cancelHandler = null
+        DownloadService.stop()
+        sync { downloadState.processing = false }
+        currentDownload = null
     }
 
     /**
@@ -230,12 +479,15 @@ class YoutubeDownloadManager(
      * best effort: on Android 10+ the file was pending and was never visible in the
      * library, so a failure must not break a finished download.
      */
-    private fun deleteIntermediate(uri: Uri, removedUris: MutableSet<Uri>) {
-        val deleted = runCatching { songManager.deleteSong(uri) }
-            .onFailure { error ->
-                LOG("could not delete the intermediate file: ${error.message}")
-            }
-            .getOrNull()
+    private fun deleteIntermediate(
+        uri: Uri,
+        removedUris: MutableSet<Uri>,
+    ) {
+        val deleted =
+            runCatching { songManager.deleteSong(uri) }
+                .onFailure { error ->
+                    LOG("could not delete the intermediate file: ${error.message}")
+                }.getOrNull()
 
         if (deleted != null) {
             removedUris.add(uri)
@@ -243,22 +495,78 @@ class YoutubeDownloadManager(
     }
 
     /**
-     * Downloads into the file behind [uri]. When the host ignores the resume request the
-     * file is thrown away and downloaded from the beginning once.
+     * Downloads into the file behind [uri]. Large files use several parallel range
+     * requests when the storage can write at arbitrary offsets; the sequential
+     * downloader remains the fallback (host without range support, no seekable file).
      */
     private fun downloadFile(
         download: YoutubeDownload,
         uri: Uri,
         bufferBytes: Long,
-        removedUris: MutableSet<Uri>
+        removedUris: MutableSet<Uri>,
     ): Long {
-
         val onProgress: (Long) -> Unit = { downloadedBytes ->
             reportProgress(downloadedBytes, download.contentLength)
         }
 
-        val outputStream = songManager.openSongForWriting(uri)
-            ?: throw IllegalStateException("openFileForWriting error")
+        if (download.supportsParallelDownload) {
+            val randomAccessFile = songManager.openSongForRandomAccess(uri)
+
+            if (randomAccessFile != null) {
+                try {
+                    return download.start(randomAccessFile.channel, bufferBytes, onProgress)
+                } catch (error: RangeNotSupportedException) {
+                    LOG("host does not support parallel ranges, downloading sequentially")
+                    // close before the partially written file is deleted
+                    runCatching { randomAccessFile.close() }
+                    return restartSequentially(
+                        download,
+                        uri,
+                        bufferBytes,
+                        onProgress,
+                        removedUris,
+                    )
+                } finally {
+                    runCatching { randomAccessFile.close() }
+                }
+            }
+
+            LOG("no seekable file available, downloading sequentially")
+        }
+
+        return downloadSequentially(download, uri, bufferBytes, onProgress, removedUris)
+    }
+
+    /** Throws away a partial parallel download and restarts the file with one connection. */
+    private fun restartSequentially(
+        download: YoutubeDownload,
+        uri: Uri,
+        bufferBytes: Long,
+        onProgress: (Long) -> Unit,
+        removedUris: MutableSet<Uri>,
+    ): Long {
+        deleteIntermediate(uri, removedUris)
+
+        val newUri = createSongFile(download)
+        lastReportedBytes = 0L
+
+        return downloadSequentially(download, newUri, bufferBytes, onProgress, removedUris)
+    }
+
+    /**
+     * Streams the file through a normal output stream. When the host ignores the
+     * resume request the file is thrown away and downloaded from the beginning once.
+     */
+    private fun downloadSequentially(
+        download: YoutubeDownload,
+        uri: Uri,
+        bufferBytes: Long,
+        onProgress: (Long) -> Unit,
+        removedUris: MutableSet<Uri>,
+    ): Long {
+        val outputStream =
+            songManager.openSongForWriting(uri)
+                ?: throw IllegalStateException("openFileForWriting error")
 
         return try {
             download.start(outputStream, bufferBytes, onProgress)
@@ -270,8 +578,9 @@ class YoutubeDownloadManager(
             val newUri = createSongFile(download)
             lastFileUri = newUri
 
-            val newOutputStream = songManager.openSongForWriting(newUri)
-                ?: throw IllegalStateException("openFileForWriting error")
+            val newOutputStream =
+                songManager.openSongForWriting(newUri)
+                    ?: throw IllegalStateException("openFileForWriting error")
 
             lastReportedBytes = 0L
             download.start(newOutputStream, bufferBytes, onProgress)
@@ -283,18 +592,22 @@ class YoutubeDownloadManager(
      * Returns `null` when the conversion is not possible and the downloaded file should be
      * kept as it is.
      */
-    private fun convertToMp3(sourceUri: Uri, fileName: String): Uri? {
-        val mp3Uri = try {
-            songManager.createSong(
-                fileName = sanitizeFileName(fileName),
-                extension = MP3_EXTENSION,
-                mimeType = MP3_MIME_TYPE,
-                isPending = true
-            )
-        } catch (error: Throwable) {
-            LOG("could not create the mp3 file: ${error.message}")
-            null
-        } ?: return publishSourceOrThrow(sourceUri)
+    private fun convertToMp3(
+        sourceUri: Uri,
+        fileName: String,
+    ): Uri? {
+        val mp3Uri =
+            try {
+                songManager.createSong(
+                    fileName = sanitizeFileName(fileName),
+                    extension = MP3_EXTENSION,
+                    mimeType = MP3_MIME_TYPE,
+                    isPending = true,
+                )
+            } catch (error: Throwable) {
+                LOG("could not create the mp3 file: ${error.message}")
+                null
+            } ?: return publishSourceOrThrow(sourceUri)
 
         lastFileUri = mp3Uri
 
@@ -309,19 +622,20 @@ class YoutubeDownloadManager(
             return publishSourceOrThrow(sourceUri)
         }
 
-        val converted = try {
-            Mp3Converter.convert(
-                source = inputFile,
-                output = outputStream,
-                shouldCancel = { cancelled }
-            )
-        } catch (error: Throwable) {
-            LOG("MP3 conversion failed: ${error.message}")
-            false
-        } finally {
-            runCatching { outputStream.close() }
-            runCatching { inputFile.close() }
-        }
+        val converted =
+            try {
+                Mp3Converter.convert(
+                    source = inputFile,
+                    output = outputStream,
+                    shouldCancel = { cancelled },
+                )
+            } catch (error: Throwable) {
+                LOG("MP3 conversion failed: ${error.message}")
+                false
+            } finally {
+                runCatching { outputStream.close() }
+                runCatching { inputFile.close() }
+            }
 
         if (!converted) {
             runCatching { songManager.deleteSong(mp3Uri) }
@@ -351,18 +665,22 @@ class YoutubeDownloadManager(
     }
 
     private fun createSongFile(download: YoutubeDownload): Uri {
-        val uri = songManager.createSong(
-            fileName = sanitizeFileName(download.fileName),
-            extension = download.fileExtension,
-            mimeType = download.mimeType,
-            isPending = true
-        ) ?: throw IllegalStateException("createFile error")
+        val uri =
+            songManager.createSong(
+                fileName = sanitizeFileName(download.fileName),
+                extension = download.fileExtension,
+                mimeType = download.mimeType,
+                isPending = true,
+            ) ?: throw IllegalStateException("createFile error")
 
         lastFileUri = uri
         return uri
     }
 
-    private fun reportProgress(downloadedBytes: Long, totalBytes: Long) {
+    private fun reportProgress(
+        downloadedBytes: Long,
+        totalBytes: Long,
+    ) {
         val now = System.currentTimeMillis()
         val enoughData = downloadedBytes - lastReportedBytes >= PROGRESS_STEP_BYTES
         val enoughTime = now - lastReportTime >= PROGRESS_INTERVAL_MS
@@ -372,19 +690,19 @@ class YoutubeDownloadManager(
         lastReportedBytes = downloadedBytes
         lastReportTime = now
 
-        //compose state must only be changed on the main thread
+        // compose state must only be changed on the main thread
         sync {
             downloadState.updateProgress(downloadedBytes, totalBytes)
             DownloadService.updateProgress(
                 downloadedBytes,
                 totalBytes,
-                downloadState.speedBytesPerSecond
+                downloadState.speedBytesPerSecond,
             )
         }
     }
 
     fun cancel() {
-        if (!downloadState.active) return
+        if (!downloadState.active && downloadState.playlistCount == 0) return
 
         cancelled = true
 
@@ -398,21 +716,28 @@ class YoutubeDownloadManager(
 
     /** File names come from the video title, so they can contain characters MediaStore rejects. */
     private fun sanitizeFileName(name: String): String {
-        val cleaned = name
-            .replace(ILLEGAL_FILE_NAME_CHARS, " ")
-            .replace(WHITESPACES, " ")
-            .trim()
-            .trim('.')
+        val cleaned =
+            name
+                .replace(ILLEGAL_FILE_NAME_CHARS, " ")
+                .replace(WHITESPACES, " ")
+                .trim()
+                .trim('.')
 
         val limited =
-            if (cleaned.length > MAX_FILE_NAME_LENGTH) cleaned.substring(0, MAX_FILE_NAME_LENGTH)
-            else cleaned
+            if (cleaned.length > MAX_FILE_NAME_LENGTH) {
+                cleaned.substring(0, MAX_FILE_NAME_LENGTH)
+            } else {
+                cleaned
+            }
 
         return limited.ifBlank { FALLBACK_FILE_NAME }
     }
 
     /** Resolves a fresh signed link, through [proxy] when one is given. */
-    private fun resolveDownload(videoId: String, proxy: Proxy?): YoutubeDownload {
+    private fun resolveDownload(
+        videoId: String,
+        proxy: Proxy?,
+    ): YoutubeDownload {
         val stream = YoutubeApi.resolveAudio(videoId, proxy)
 
         return YoutubeDownload(
@@ -420,7 +745,7 @@ class YoutubeDownloadManager(
             stream.downloadUrl,
             stream.mimeType,
             stream.contentLength,
-            proxy
+            proxy,
         )
     }
 
@@ -443,5 +768,4 @@ class YoutubeDownloadManager(
         private val ILLEGAL_FILE_NAME_CHARS = Regex("""[\\/:*?"<>|]""")
         private val WHITESPACES = Regex("\\s+")
     }
-
 }

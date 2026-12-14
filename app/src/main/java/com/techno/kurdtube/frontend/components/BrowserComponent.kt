@@ -24,6 +24,7 @@ import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.browser.BrowserError
 import com.techno.kurdtube.backend.browser.YoutubeBrowser
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
+import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
 
 var currentBrowser: YoutubeBrowser? = null // todo improve
 
@@ -31,6 +32,7 @@ var currentBrowser: YoutubeBrowser? = null // todo improve
 fun BrowserComponent(
     onLoad: (browser: YoutubeBrowser, firstLoad: Boolean) -> Unit,
     onFindDownload: (downloadInfo: YoutubeDownloadInfo?) -> Unit,
+    onFindPlaylist: (playlistInfo: YoutubePlaylistDownloadInfo?) -> Unit = {},
     onResolveError: () -> Unit = {},
     proxyEnabled: Boolean = false,
     proxyLoading: Boolean = false,
@@ -92,6 +94,7 @@ fun BrowserComponent(
                     val browser = currentBrowser!!
                     onLoad(browser, first)
                     browser.downloadListener = onFindDownload
+                    browser.playlistListener = onFindPlaylist
                     browser.resolveErrorListener = onResolveError
                     browser.progressListener = { newProgress ->
                         progress = newProgress

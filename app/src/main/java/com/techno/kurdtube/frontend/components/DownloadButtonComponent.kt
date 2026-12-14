@@ -21,32 +21,29 @@ import kotlin.math.roundToInt
 fun DownloadButtonComponent(
     visible: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    textId: Int = R.string.button_download,
 ) {
-
     val draggableState = remember { DraggableState() }
-    val downloadText = stringResource(id = R.string.button_download)
+    val downloadText = stringResource(id = textId)
 
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.draggableAfterLongClick(state = draggableState),
         enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
     ) {
-
         ExtendedFloatingActionButton(
             icon = {
                 Icon(
                     painter = painterResource(id = R.drawable.icon_download),
-                    contentDescription = downloadText
+                    contentDescription = downloadText,
                 )
             },
             text = { Text(text = downloadText) },
-            onClick = onClick
+            onClick = onClick,
         )
-
     }
-
 }
 
 /** Small progress chip shown while the download dialog is hidden. Tap to reopen it. */
@@ -55,28 +52,24 @@ fun DownloadProgressChipComponent(
     visible: Boolean,
     progress: Float,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
         enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
     ) {
-
         ExtendedFloatingActionButton(
             icon = {
                 CircularProgressIndicator(
                     progress = progress.coerceIn(0f, 1f),
                     modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp
+                    strokeWidth = 2.dp,
                 )
             },
             text = { Text(text = "${(progress.coerceIn(0f, 1f) * 100).roundToInt()}%") },
-            onClick = onClick
+            onClick = onClick,
         )
-
     }
-
 }

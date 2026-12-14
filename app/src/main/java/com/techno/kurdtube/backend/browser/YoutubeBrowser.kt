@@ -12,21 +12,24 @@ import android.webkit.*
 import androidx.annotation.RequiresApi
 import com.techno.kurdtube.backend.download.YoutubeApi
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
+import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
 import com.techno.kurdtube.backend.utils.LOG
 
 @SuppressLint("SetJavaScriptEnabled")
-class YoutubeBrowser(context: Context) : WebView(context) {
-
+class YoutubeBrowser(
+    context: Context,
+) : WebView(context) {
     init {
         LOG("init YoutubeBrowser")
-        layoutParams = LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
+        layoutParams =
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
         setBackgroundColor(Color.TRANSPARENT)
         settings.javaScriptEnabled = true
-        //YouTube keeps its session and player preferences in localStorage; the
-        //WebView disables it by default and the player then fails to start.
+        // YouTube keeps its session and player preferences in localStorage; the
+        // WebView disables it by default and the player then fails to start.
         settings.domStorageEnabled = true
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -37,6 +40,9 @@ class YoutubeBrowser(context: Context) : WebView(context) {
     var progressListener: ((Int) -> Unit)? = null
 
     var downloadListener: ((YoutubeDownloadInfo?) -> Unit)? = null
+
+    /** Called with the playlist of a playlist page, or null for every other page. */
+    var playlistListener: ((YoutubePlaylistDownloadInfo?) -> Unit)? = null
 
     /** Called when a watch page is open but YouTube does not provide an audio stream. */
     var resolveErrorListener: (() -> Unit)? = null
@@ -53,6 +59,11 @@ class YoutubeBrowser(context: Context) : WebView(context) {
     private var videoTitle: String? = null
     private var videoUrl: Uri? = null
     private var downloadUrl: Uri? = null
+
+    /** Set while the open page is a playlist page. */
+    private var playlistId: String? = null
+    private var playlistTitle: String? = null
+
     /** Cached mimeType and contentLength from the InnerTube API resolution. */
     private var resolvedMimeType: String? = null
     private var resolvedContentLength: Long = -1L
@@ -69,11 +80,14 @@ class YoutubeBrowser(context: Context) : WebView(context) {
         videoTitle = null
         videoUrl = url?.let(Uri::parse)
         downloadUrl = null
+        playlistId = url?.let(YoutubeApi::extractPlaylistId)
+        playlistTitle = null
 
         val generation = ++resolveGeneration
         val videoId = url?.let(YoutubeApi::extractVideoId)
 
         checkNewDownload()
+        checkNewPlaylist()
 
         if (videoId == null) return
 
@@ -107,17 +121,31 @@ class YoutubeBrowser(context: Context) : WebView(context) {
         val finalVideoUrl = videoUrl
         val finalDownloadUrl = downloadUrl
         val downloadInfo =
-            if (finalVideoTitle == null || finalVideoUrl == null || finalDownloadUrl == null)
+            if (finalVideoTitle == null || finalVideoUrl == null || finalDownloadUrl == null) {
                 null
-            else
+            } else {
                 YoutubeDownloadInfo(
                     finalVideoTitle,
                     finalVideoUrl,
                     finalDownloadUrl,
-                    /* mimeType = */ resolvedMimeType,
-                    /* contentLength = */ resolvedContentLength
+                    // mimeType =
+                    resolvedMimeType,
+                    // contentLength =
+                    resolvedContentLength,
                 )
+            }
         downloadListener?.invoke(downloadInfo)
+    }
+
+    fun checkNewPlaylist() {
+        val id = playlistId
+        playlistListener?.invoke(
+            if (id == null) {
+                null
+            } else {
+                YoutubePlaylistDownloadInfo(id, playlistTitle.orEmpty())
+            },
+        )
     }
 
     fun reset() {
@@ -126,13 +154,15 @@ class YoutubeBrowser(context: Context) : WebView(context) {
     }
 
     class Client : WebViewClient() {
-
         init {
             LOG("init YoutubeBrowser.Client")
         }
 
         @Deprecated("Deprecated in API level 24")
-        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            url: String?,
+        ): Boolean {
             val uri = if (url != null) Uri.parse(url) else null
             return !checkIfYoutube(uri)
         }
@@ -140,7 +170,7 @@ class YoutubeBrowser(context: Context) : WebView(context) {
         @RequiresApi(Build.VERSION_CODES.N)
         override fun shouldOverrideUrlLoading(
             view: WebView?,
-            request: WebResourceRequest?
+            request: WebResourceRequest?,
         ): Boolean {
             val uri = request?.url
             return !checkIfYoutube(uri)
@@ -153,9 +183,8 @@ class YoutubeBrowser(context: Context) : WebView(context) {
 
         override fun shouldInterceptRequest(
             view: WebView?,
-            request: WebResourceRequest?
+            request: WebResourceRequest?,
         ): WebResourceResponse? {
-
             val browser = view as? YoutubeBrowser ?: return null
 
             if (browser.downloadUrl != null) {
@@ -164,11 +193,12 @@ class YoutubeBrowser(context: Context) : WebView(context) {
 
             val url = request?.url ?: return null
             val path = url.path ?: return null
-            val mime = if (url.isHierarchical) {
-                url.getQueryParameter("mime")?.lowercase()
-            } else {
-                null
-            }
+            val mime =
+                if (url.isHierarchical) {
+                    url.getQueryParameter("mime")?.lowercase()
+                } else {
+                    null
+                }
 
             val isVideoPlayback = path == "/videoplayback"
             val isSupportedAudio = mime?.startsWith("audio/") == true
@@ -181,14 +211,22 @@ class YoutubeBrowser(context: Context) : WebView(context) {
             return null
         }
 
-        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+        override fun doUpdateVisitedHistory(
+            view: WebView?,
+            url: String?,
+            isReload: Boolean,
+        ) {
             super.doUpdateVisitedHistory(view, url, isReload)
 
             val browser = view as? YoutubeBrowser ?: return
             browser.onNavigated(url)
         }
 
-        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+        override fun onPageStarted(
+            view: WebView?,
+            url: String?,
+            favicon: Bitmap?,
+        ) {
             super.onPageStarted(view, url, favicon)
 
             val browser = view as? YoutubeBrowser ?: return
@@ -200,20 +238,20 @@ class YoutubeBrowser(context: Context) : WebView(context) {
         override fun onReceivedError(
             view: WebView?,
             request: WebResourceRequest?,
-            error: WebResourceError?
+            error: WebResourceError?,
         ) {
             super.onReceivedError(view, request, error)
 
-            //subresources fail all the time (ads, tracking, blocked thumbnails);
-            //only a failed main page leaves the user without any content
+            // subresources fail all the time (ads, tracking, blocked thumbnails);
+            // only a failed main page leaves the user without any content
             if (request?.isForMainFrame != true) return
 
             val code = error?.errorCode ?: -1
             val description = error?.description?.toString().orEmpty()
             LOG("onReceivedError $code $description")
 
-            //ERR_ABORTED is reported for redirects and for a load that a newer
-            //navigation replaced; it is not a broken page
+            // ERR_ABORTED is reported for redirects and for a load that a newer
+            // navigation replaced; it is not a broken page
             if (code == ERROR_ABORTED) return
 
             val browser = view as? YoutubeBrowser ?: return
@@ -226,7 +264,7 @@ class YoutubeBrowser(context: Context) : WebView(context) {
         override fun onReceivedHttpError(
             view: WebView?,
             request: WebResourceRequest?,
-            errorResponse: WebResourceResponse?
+            errorResponse: WebResourceResponse?,
         ) {
             super.onReceivedHttpError(view, request, errorResponse)
 
@@ -240,16 +278,17 @@ class YoutubeBrowser(context: Context) : WebView(context) {
             browser.lastError = browserError
             browser.errorListener?.invoke(browserError)
         }
-
     }
 
     class ChromeClient : WebChromeClient() {
-
         init {
             LOG("init YoutubeBrowser.ChromeClient")
         }
 
-        override fun onReceivedTitle(view: WebView?, title: String?) {
+        override fun onReceivedTitle(
+            view: WebView?,
+            title: String?,
+        ) {
             super.onReceivedTitle(view, title)
 
             title ?: return
@@ -257,27 +296,42 @@ class YoutubeBrowser(context: Context) : WebView(context) {
             val titleSuffix = "- YouTube"
 
             val updatedTitle =
-                if (title.endsWith(titleSuffix))
+                if (title.endsWith(titleSuffix)) {
                     title.substring(0, title.length - titleSuffix.length)
-                else title
+                } else {
+                    title
+                }
 
             if (updatedTitle.isBlank() || updatedTitle.removePrefix("Home").isBlank()) {
                 return
             }
 
             val browser = view as? YoutubeBrowser ?: return
+            if (browser.playlistId == null) {
+                browser.url?.let { currentUrl ->
+                    browser.playlistId = YoutubeApi.extractPlaylistId(currentUrl)
+                }
+            }
+
+            if (browser.playlistId != null) {
+                browser.playlistTitle = updatedTitle.removeSuffix(" ")
+                browser.checkNewPlaylist()
+                return
+            }
+
             browser.videoTitle = updatedTitle.removeSuffix(" ")
             browser.checkNewDownload()
         }
 
-        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+        override fun onProgressChanged(
+            view: WebView?,
+            newProgress: Int,
+        ) {
             super.onProgressChanged(view, newProgress)
             val browser = view as? YoutubeBrowser ?: return
             browser.progressListener?.invoke(newProgress)
         }
-
     }
-
 }
 
 /** `WebViewClient.ERROR_ABORTED`; the constant is not part of the public SDK. */

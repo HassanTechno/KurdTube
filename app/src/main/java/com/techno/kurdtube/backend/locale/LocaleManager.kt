@@ -12,7 +12,6 @@ import java.util.Locale
  * other component of the app is created.
  */
 object LocaleManager {
-
     private const val PREFERENCES_NAME = "locale"
     private const val KEY_LANGUAGE = "language"
 
@@ -21,36 +20,41 @@ object LocaleManager {
         return preferences.getString(KEY_LANGUAGE, null) ?: AppLanguage.DEFAULT.code
     }
 
-    fun getLanguage(context: Context): AppLanguage {
-        return AppLanguage.fromCode(getLanguageCode(context))
-    }
+    fun getLanguage(context: Context): AppLanguage = AppLanguage.fromCode(getLanguageCode(context))
 
     /** Saves the language synchronously so it is applied by the next activity creation. */
-    fun setLanguage(context: Context, language: AppLanguage) {
-        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    fun setLanguage(
+        context: Context,
+        language: AppLanguage,
+    ) {
+        context
+            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_LANGUAGE, language.code)
             .commit()
     }
 
-    fun setLanguage(context: Context, languageCode: String) {
+    fun setLanguage(
+        context: Context,
+        languageCode: String,
+    ) {
         setLanguage(context, AppLanguage.fromCode(languageCode))
     }
 
     /** Returns a context whose resources are resolved with the saved language. */
-    fun wrap(context: Context): Context {
-        return wrap(context, getLanguage(context))
-    }
+    fun wrap(context: Context): Context = wrap(context, getLanguage(context))
 
-    fun wrap(context: Context, language: AppLanguage): Context {
+    fun wrap(
+        context: Context,
+        language: AppLanguage,
+    ): Context {
         val locale = Locale.forLanguageTag(language.code)
 
         val configuration = Configuration(context.resources.configuration)
         configuration.setLocale(locale)
-        //makes the layout direction (RTL for Kurdish/Persian) follow the language
+        // makes the layout direction (RTL for Sorani) follow the language
         configuration.setLayoutDirection(locale)
 
         return context.createConfigurationContext(configuration)
     }
-
 }

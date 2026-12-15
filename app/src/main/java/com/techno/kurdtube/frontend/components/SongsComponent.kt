@@ -1,9 +1,7 @@
 package com.techno.kurdtube.frontend.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -173,15 +170,7 @@ fun SongsComponent(
                     modifier =
                         Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(16.dp)
-                            .border(
-                                border =
-                                    BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                    ),
-                                shape = CircleShape,
-                            ),
+                            .padding(16.dp),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.icon_player_shuffle),

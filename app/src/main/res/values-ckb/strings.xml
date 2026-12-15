@@ -66,7 +66,7 @@
     <string name="notification_download_title">داگرتنی گۆرانی</string>
     <string name="notification_download_in_progress">دادەگیرێت…</string>
     <string name="notification_download_preparing">گۆرانی ئامادە دەکرێت…</string>
-    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f مگابایت</string>
+    <string name="notification_download_progress_text">%1$.1f / %2$.1f MB</string>
     <string name="notification_download_completed_title">داگرتن تەواو بوو</string>
     <string name="notification_download_completed_text">%1$s زیادکرا بۆ داگرتنەکان.</string>
     <string name="notification_download_cancel">پاشگەزبوون</string>
@@ -84,11 +84,22 @@
     <string name="toast_playlist_download_partial">لیستی لێدان زیادکرا بۆ داگرتنەکان، بەڵام %1$d گۆرانی نەتوانرا دابگیرێت.</string>
     <string name="toast_playlist_download_failed">هیچ گۆرانییەک لەم لیستی لێدانە نەتوانرا دابگیرێت.</string>
     <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_playlist_title">لیستی لێدان دادەگیرێت</string>
+    <string name="dialog_download_creating_title">لیستی لێدان دروست دەکرێت</string>
+    <string name="dialog_download_creating_playlist">هەموو گۆرانییەکان داگیران. فایلی لیستی لێدان دروست دەکرێت…</string>
+    <string name="dialog_download_converting_song">گۆرانی %1$d لە %2$d دەگۆڕدرێت بۆ MP3…</string>
+    <string name="dialog_download_completed_text">هەموو گۆرانییەکان داگیران و وەک لیستی لێدان زیادکران.</string>
+    <string name="dialog_download_playlist_ready">لیستی لێدان ئامادەیە</string>
     <string name="dialog_download_preparing">ئامادە دەکرێت…</string>
 
     <string name="dialog_share_download_title">داگرتنی ڤیدیۆ؟</string>
     <string name="dialog_share_playlist_title">لیستی لێدانی هاوبەش بهێنرێت؟</string>
-    <string name="dialog_share_playlist_description">لینکی لیستی لێدان لە دەرەوەی KurdTube وەرگیراوە. داگرتن هەموو گۆرانییەکانی و لیستی لێدانەکە زیاد دەکات بۆ کتێبخانەکەت.</string>
+    <string name="dialog_share_playlist_description">لینکی لیستی لێدان لە دەرەوەی KurdTube وەرگیراوە. ئەو گۆرانییانە هەڵبژێرە کە دەتەوێت؛ تەنها ئەوانە دادەگیرێن.</string>
+    <string name="dialog_share_playlist_loading">گۆرانییەکانی لیستی لێدان بار دەکرێن…</string>
+    <string name="dialog_share_playlist_error">نەتوانرا ئەم لیستی لێدانە باربکرێت. پەیوەندی یان ڤی پی ئێنەکەت بپشکنە و دووبارە هەوڵ بدەرەوە.</string>
+    <string name="dialog_share_playlist_selected">%1$d لە %2$d هەڵبژێردرا</string>
+    <string name="dialog_share_playlist_select_none">هەموو لابردن</string>
+    <string name="dialog_share_playlist_download">هەڵبژێردراوەکان دابگرە</string>
     <string name="dialog_button_cancel">پاشگەزبوونەوە</string>
     <string name="toast_share_no_youtube_link">لینکی یوتیوب نەدۆزرایەوە.</string>
 

@@ -24,8 +24,8 @@ fun MainTheme(
 ) {
     // Kurdish Sorani needs a font with the extra letters (ڕ ڵ ۆ ێ ە); the system
     // font falls back to Arabic shapes for some of them on many devices.
-    // The bundled Rudaw font has no Latin letter mappings, so Android draws
-    // English words inside a Sorani text with the normal Latin system font.
+    // The bundled Rudaw font has no Latin letter or digit mappings, so Android
+    // draws English words and numbers inside Sorani text with the system font.
     val context = LocalContext.current
     val language = LocaleManager.getLanguage(context)
     val typography =

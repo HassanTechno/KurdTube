@@ -67,6 +67,12 @@
     <string name="toast_playlist_download_partial">Playlist added to Downloads, but %1$d songs could not be downloaded.</string>
     <string name="toast_playlist_download_failed">No song could be downloaded from this playlist.</string>
     <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_playlist_title">Downloading playlist</string>
+    <string name="dialog_download_creating_title">Creating playlist</string>
+    <string name="dialog_download_creating_playlist">All songs downloaded. Creating the playlist file…</string>
+    <string name="dialog_download_converting_song">Converting song %1$d of %2$d to MP3…</string>
+    <string name="dialog_download_completed_text">All songs downloaded and added as a playlist.</string>
+    <string name="dialog_download_playlist_ready">Playlist ready</string>
     <string name="dialog_download_preparing">Preparing…</string>
 
     <string name="notification_channel_download_progress">Download progress</string>
@@ -76,7 +82,7 @@
     <string name="notification_download_title">Downloading song</string>
     <string name="notification_download_in_progress">Downloading…</string>
     <string name="notification_download_preparing">Preparing the song…</string>
-    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f MB</string>
+    <string name="notification_download_progress_text">%1$.1f / %2$.1f MB</string>
     <string name="notification_download_completed_title">Download complete</string>
     <string name="notification_download_completed_text">%1$s was added to Downloads.</string>
     <string name="notification_download_cancel">Cancel</string>
@@ -91,7 +97,12 @@
 
     <string name="dialog_share_download_title">Download video?</string>
     <string name="dialog_share_playlist_title">Import shared playlist?</string>
-    <string name="dialog_share_playlist_description">The playlist link was received from outside KurdTube. Downloading adds all its songs and the playlist to your library.</string>
+    <string name="dialog_share_playlist_description">The playlist link was received from outside KurdTube. Choose the songs you want; only those will be downloaded.</string>
+    <string name="dialog_share_playlist_loading">Loading playlist songs…</string>
+    <string name="dialog_share_playlist_error">Could not load this playlist. Check your connection or VPN and try again.</string>
+    <string name="dialog_share_playlist_selected">%1$d of %2$d selected</string>
+    <string name="dialog_share_playlist_select_none">Clear all</string>
+    <string name="dialog_share_playlist_download">Download selected</string>
     <string name="dialog_button_cancel">Cancel</string>
     <string name="toast_share_no_youtube_link">No YouTube link found.</string>
 

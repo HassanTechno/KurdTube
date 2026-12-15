@@ -1,14 +1,11 @@
 package com.techno.kurdtube.frontend.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,12 +24,19 @@ import com.techno.kurdtube.backend.library.Song
 class PendingPlaylistSongUi(
     val title: String,
     val progress: Float,
+    val completed: Boolean,
+    val failed: Boolean,
+    val indeterminate: Boolean,
+    val playing: Boolean,
+    val song: Song?,
 )
 
 /** The playlist that is being downloaded or created, with its pending songs. */
 class PendingPlaylistUi(
     val name: String,
     val progress: Float,
+    val completed: Boolean,
+    val indeterminate: Boolean,
     val songs: List<PendingPlaylistSongUi>,
 )
 
@@ -50,6 +54,7 @@ fun PlaylistsComponent(
     onLongClickSong: (song: Song) -> Unit,
     onClickShufflePlay: () -> Unit,
     onClickBack: () -> Unit,
+    onClickPendingSong: (song: Song) -> Unit = {},
     pendingPlaylist: PendingPlaylistUi? = null,
     onDeleteSelectedPlaylists: (playlists: List<Playlist>) -> Unit = {},
     onDeleteSelectedSongs: (songs: List<Song>) -> Unit = {},
@@ -62,6 +67,7 @@ fun PlaylistsComponent(
             onClickPlaylist = onClickPlaylist,
             onLongClickPlaylist = onLongClickPlaylist,
             onClickCreate = onClickCreate,
+            onClickPendingSong = onClickPendingSong,
             pendingPlaylist = pendingPlaylist,
             onDeleteSelectedPlaylists = onDeleteSelectedPlaylists,
         )
@@ -102,6 +108,7 @@ private fun PlaylistListComponent(
     onClickPlaylist: (playlist: Playlist) -> Unit,
     onLongClickPlaylist: (playlist: Playlist) -> Unit,
     onClickCreate: () -> Unit,
+    onClickPendingSong: (song: Song) -> Unit,
     pendingPlaylist: PendingPlaylistUi?,
     onDeleteSelectedPlaylists: (playlists: List<Playlist>) -> Unit,
 ) {
@@ -172,22 +179,33 @@ private fun PlaylistListComponent(
                         .fillMaxSize()
                         .padding(vertical = 4.dp),
             ) {
-                if (pendingPlaylist != null &&
-                    playlists.none { it.name == pendingPlaylist.name }
-                ) {
+                // Keep the pending playlist visible even when a playlist with the
+                // same name already exists; its finished songs must stay playable.
+                if (pendingPlaylist != null) {
                     item(key = "pending-playlist") {
                         Column(modifier = Modifier.padding(4.dp)) {
                             PendingPlaylistComponent(
                                 name = pendingPlaylist.name,
                                 progress = pendingPlaylist.progress,
+                                completed = pendingPlaylist.completed,
+                                indeterminate = pendingPlaylist.indeterminate,
                             )
 
                             // The pending songs belong to the pending playlist and are
-                            // deliberately not listed in the Songs tab.
+                            // deliberately not listed in the Songs tab. A finished song
+                            // can be played right away, without waiting for the playlist.
                             pendingPlaylist.songs.forEachIndexed { index, song ->
                                 PendingPlaylistSongComponent(
                                     title = song.title,
                                     progress = song.progress,
+                                    completed = song.completed,
+                                    failed = song.failed,
+                                    indeterminate = song.indeterminate,
+                                    playing = song.playing,
+                                    onClick =
+                                        song.song?.let { downloaded ->
+                                            { onClickPendingSong(downloaded) }
+                                        },
                                     modifier =
                                         Modifier.padding(
                                             start = 24.dp,
@@ -230,15 +248,7 @@ private fun PlaylistListComponent(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(16.dp)
-                        .border(
-                            border =
-                                BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                ),
-                            shape = CircleShape,
-                        ),
+                        .padding(16.dp),
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.icon_create),

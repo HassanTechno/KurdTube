@@ -1,11 +1,8 @@
 package com.techno.kurdtube.frontend.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,17 +53,7 @@ fun DialogComponent(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .padding(horizontal = 2.dp)
-                                .border(
-                                    border =
-                                        BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.primary.copy(
-                                                alpha = if (dialogButton.enabled) 0.55f else 0.2f,
-                                            ),
-                                        ),
-                                    shape = CircleShape,
-                                ),
+                                .padding(horizontal = 2.dp),
                         onClick = dialogButton.onClick,
                         enabled = dialogButton.enabled,
                     ) {

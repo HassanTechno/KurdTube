@@ -3,6 +3,7 @@ package com.techno.kurdtube.backend.download
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.techno.kurdtube.backend.library.Song
 import com.techno.kurdtube.backend.utils.LOG
 
 /** The stage of a playlist download; the playlist is only created after the last song. */
@@ -11,6 +12,7 @@ enum class PlaylistStage {
     RESOLVING,
     DOWNLOADING,
     CREATING,
+    COMPLETED,
 }
 
 enum class PlaylistItemState {
@@ -23,6 +25,8 @@ enum class PlaylistItemState {
 data class PlaylistDownloadItem(
     val title: String,
     val state: PlaylistItemState = PlaylistItemState.PENDING,
+    /** The finished file; set as soon as this song is downloaded, so it can be played. */
+    val song: Song? = null,
 )
 
 class YoutubeDownloadState {
@@ -79,7 +83,11 @@ class YoutubeDownloadState {
         get() {
             val total = playlistItems.size.takeIf { it > 0 } ?: playlistCount
             if (total <= 0) return 0f
-            if (playlistStage == PlaylistStage.CREATING) return 1f
+            if (playlistStage == PlaylistStage.CREATING ||
+                playlistStage == PlaylistStage.COMPLETED
+            ) {
+                return 1f
+            }
 
             val finished =
                 playlistItems.count {
@@ -164,13 +172,14 @@ class YoutubeDownloadState {
     fun setPlaylistItemState(
         index: Int,
         state: PlaylistItemState,
+        song: Song? = null,
     ) {
         val item = playlistItems.getOrNull(index) ?: return
-        if (item.state == state) return
+        if (item.state == state && song == null) return
 
         playlistItems =
             playlistItems.toMutableList().apply {
-                this[index] = item.copy(state = state)
+                this[index] = item.copy(state = state, song = song ?: item.song)
             }
     }
 
@@ -202,7 +211,13 @@ class YoutubeDownloadState {
 
     /** All songs are downloaded; the playlist file is being written now. */
     fun markPlaylistCreating() {
+        playlistIndex = playlistCount
         playlistStage = PlaylistStage.CREATING
+    }
+
+    /** The playlist file exists; show a short success animation before closing. */
+    fun markPlaylistCompleted() {
+        playlistStage = PlaylistStage.COMPLETED
     }
 
     /** Closes the progress dialog without cancelling the running download. */

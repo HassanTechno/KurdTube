@@ -5,16 +5,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.techno.kurdtube.backend.analytics.AnalyticsManager
+import com.techno.kurdtube.backend.download.PlaylistStage
 import com.techno.kurdtube.backend.download.YoutubeApi
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
 import com.techno.kurdtube.backend.download.YoutubeDownloadManager
 import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
+import com.techno.kurdtube.backend.download.YoutubePlaylistVideo
 import com.techno.kurdtube.backend.library.CutResult
 import com.techno.kurdtube.backend.library.LibraryManager
 import com.techno.kurdtube.backend.library.Song
@@ -29,6 +33,7 @@ import com.techno.kurdtube.backend.setting.Setting
 import com.techno.kurdtube.backend.setting.SettingManager
 import com.techno.kurdtube.backend.update.UpdateManager
 import com.techno.kurdtube.backend.utils.LOG
+import com.techno.kurdtube.backend.utils.async
 import com.techno.kurdtube.backend.utils.sync
 import com.techno.kurdtube.frontend.components.currentBrowser
 
@@ -43,6 +48,22 @@ data class CutUiState(
     val renamed: Boolean = false,
     val error: Boolean = false,
 )
+
+/**
+ * A playlist link received from another app. The song list is resolved first so the
+ * user can choose which songs are downloaded; [loading] and [failed] drive the dialog.
+ */
+data class SharedPlaylistUiState(
+    val playlistId: String,
+    val title: String = "",
+    val videos: List<YoutubePlaylistVideo> = emptyList(),
+    val selectedVideoIds: Set<String> = emptySet(),
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+) {
+    val allSelected: Boolean
+        get() = videos.isNotEmpty() && selectedVideoIds.size == videos.size
+}
 
 class MainViewModel(
     application: Application,
@@ -129,14 +150,15 @@ class MainViewModel(
     var shareDownloadPrompt by mutableStateOf(null as YoutubeDownloadInfo?)
         private set
 
-    /** Playlist link shared from outside the app; downloaded only after confirmation. */
-    var sharePlaylistPrompt by mutableStateOf(null as YoutubePlaylistDownloadInfo?)
+    /** Playlist link shared from outside the app; the user picks the songs to download. */
+    var sharedPlaylistUiState by mutableStateOf(null as SharedPlaylistUiState?)
         private set
 
     private var pendingSharedVideoId: String? = null
     private var pendingDownload = false
     private var pendingDownloadInfo: YoutubeDownloadInfo? = null
     private var pendingPlaylistInfo: YoutubePlaylistDownloadInfo? = null
+    private var pendingPlaylistVideoIds: Set<String>? = null
 
     // cut state ==========================================
 
@@ -240,7 +262,7 @@ class MainViewModel(
         pendingPlaylistInfo = null
         pendingSharedVideoId = null
         shareDownloadPrompt = null
-        sharePlaylistPrompt = null
+        sharedPlaylistUiState = null
 
         val bufferBytes = settingManager.getSetting(Setting.DOWNLOAD_BUFFER).toInt() * 1000L
         analyticsManager.logDownloadStarted()
@@ -274,7 +296,7 @@ class MainViewModel(
      * the result as a new playlist with the same name. The downloaded songs are
      * hidden from the Songs tab but remain playable through that playlist.
      */
-    fun startPlaylistDownload() {
+    fun startPlaylistDownload(selectedVideoIds: Set<String>? = null) {
         val playlistInfo = playlistInfoState ?: return
 
         if (downloadManager.isBusy()) return
@@ -282,6 +304,7 @@ class MainViewModel(
         if (permissionManager.getMissingPermission() != null) {
             pendingDownload = true
             pendingPlaylistInfo = playlistInfo
+            pendingPlaylistVideoIds = selectedVideoIds
             pendingDownloadInfo = null
             return
         }
@@ -289,9 +312,10 @@ class MainViewModel(
         pendingDownload = false
         pendingDownloadInfo = null
         pendingPlaylistInfo = null
+        pendingPlaylistVideoIds = null
         pendingSharedVideoId = null
         shareDownloadPrompt = null
-        sharePlaylistPrompt = null
+        sharedPlaylistUiState = null
 
         val bufferBytes = settingManager.getSetting(Setting.DOWNLOAD_BUFFER).toInt() * 1000L
         val downloadedSongs = mutableListOf<Song>()
@@ -302,6 +326,7 @@ class MainViewModel(
         downloadManager.startPlaylist(
             playlistInfo = playlistInfo,
             bufferBytes = bufferBytes,
+            selectedVideoIds = selectedVideoIds,
             onSongDownloaded = { song, videoId, removedUris ->
                 // Hide first, so the Songs tab never shows a playlist song even for a
                 // single frame while the playlist is still being prepared.
@@ -342,7 +367,17 @@ class MainViewModel(
                         }
                     }
 
-                    downloadState.finishPlaylist()
+                    if (playlist == null) {
+                        downloadState.finishPlaylist()
+                    } else {
+                        // Keep the completed state on screen briefly, so the user sees
+                        // the success animation instead of the dialog vanishing.
+                        downloadState.markPlaylistCompleted()
+                        Handler(Looper.getMainLooper()).postDelayed(
+                            { downloadState.finishPlaylist() },
+                            900L,
+                        )
+                    }
                 }
             },
         )
@@ -355,11 +390,13 @@ class MainViewModel(
 
         // resume the exact video/playlist that was requested, even if the browser moved on
         val playlistInfo = pendingPlaylistInfo
+        val playlistVideoIds = pendingPlaylistVideoIds
         pendingPlaylistInfo = null
+        pendingPlaylistVideoIds = null
 
         if (playlistInfo != null) {
             playlistInfoState = playlistInfo
-            startPlaylistDownload()
+            startPlaylistDownload(playlistVideoIds)
             return
         }
 
@@ -370,8 +407,11 @@ class MainViewModel(
     }
 
     fun hideDownloadDialog() {
-        downloadManager.getDownloadState().hide()
-        showToast(R.string.toast_download_hidden)
+        val downloadState = downloadManager.getDownloadState()
+        downloadState.hide()
+        if (downloadState.playlistStage != PlaylistStage.COMPLETED) {
+            showToast(R.string.toast_download_hidden)
+        }
     }
 
     fun showDownloadDialog() {
@@ -383,19 +423,108 @@ class MainViewModel(
         pendingSharedVideoId = null
     }
 
-    /** Confirms the playlist that arrived through the Android share sheet. */
+    /** Downloads only the songs selected in the shared-playlist dialog. */
     fun startSharedPlaylistDownload() {
-        val prompt = sharePlaylistPrompt ?: return
-        sharePlaylistPrompt = null
+        val state = sharedPlaylistUiState ?: return
+        if (state.loading || state.failed || state.selectedVideoIds.isEmpty()) return
+        if (downloadManager.isBusy()) return
+        sharedPlaylistUiState = null
 
         val resolved =
-            playlistInfoState?.takeIf { it.playlistId == prompt.playlistId } ?: prompt
+            playlistInfoState?.takeIf { it.playlistId == state.playlistId }
+                ?: YoutubePlaylistDownloadInfo(state.playlistId, state.title)
         playlistInfoState = resolved
-        startPlaylistDownload()
+        startPlaylistDownload(state.selectedVideoIds)
+    }
+
+    fun toggleSharedPlaylistVideo(videoId: String) {
+        val state = sharedPlaylistUiState ?: return
+        if (state.loading || state.failed) return
+
+        val selected = state.selectedVideoIds.toMutableSet()
+        if (!selected.add(videoId)) {
+            selected.remove(videoId)
+        }
+        sharedPlaylistUiState = state.copy(selectedVideoIds = selected)
+    }
+
+    fun toggleAllSharedPlaylistVideos() {
+        val state = sharedPlaylistUiState ?: return
+        if (state.loading || state.failed) return
+
+        val selected =
+            if (state.allSelected) {
+                emptySet()
+            } else {
+                state.videos.map { it.videoId }.toSet()
+            }
+        sharedPlaylistUiState = state.copy(selectedVideoIds = selected)
+    }
+
+    fun retrySharedPlaylistResolution() {
+        val state = sharedPlaylistUiState ?: return
+        sharedPlaylistUiState =
+            state.copy(
+                loading = true,
+                failed = false,
+                videos = emptyList(),
+                selectedVideoIds = emptySet(),
+            )
+        resolveSharedPlaylist(state.playlistId)
+    }
+
+    private fun openSharedPlaylistPrompt(playlistId: String) {
+        sharedPlaylistUiState = SharedPlaylistUiState(playlistId = playlistId)
+        resolveSharedPlaylist(playlistId)
+    }
+
+    private fun resolveSharedPlaylist(playlistId: String) {
+        async {
+            // The playlist page may be blocked even when the app itself is usable.
+            // Resolve directly first, then through the public proxy when it is on.
+            val resolved =
+                runCatching {
+                    try {
+                        YoutubeApi.resolvePlaylist(playlistId)
+                    } catch (directError: Exception) {
+                        if (!isPublicProxyEnabled()) throw directError
+
+                        LOG("shared playlist direct resolve failed: ${directError.message}")
+                        val proxy =
+                            publicProxyManager.findDownloadProxy() ?: throw directError
+                        YoutubeApi.resolvePlaylist(playlistId, proxy)
+                    }
+                }.getOrNull()
+
+            sync {
+                val current =
+                    sharedPlaylistUiState?.takeIf { it.playlistId == playlistId }
+                        ?: return@sync
+
+                val videos =
+                    resolved
+                        ?.videos
+                        ?.distinctBy { video -> video.videoId }
+                        .orEmpty()
+
+                sharedPlaylistUiState =
+                    if (videos.isEmpty()) {
+                        current.copy(loading = false, failed = true)
+                    } else {
+                        current.copy(
+                            title = resolved?.title.orEmpty(),
+                            videos = videos,
+                            selectedVideoIds = videos.map { it.videoId }.toSet(),
+                            loading = false,
+                            failed = false,
+                        )
+                    }
+            }
+        }
     }
 
     fun clearSharePlaylistPrompt() {
-        sharePlaylistPrompt = null
+        sharedPlaylistUiState = null
     }
 
     // share ==========================================
@@ -667,11 +796,11 @@ class MainViewModel(
         val playlistId = playlistUrl?.let(YoutubeApi::extractPlaylistId)
 
         if (playlistUrl != null && playlistId != null) {
-            if (sharePlaylistPrompt?.playlistId == playlistId) return
+            if (sharedPlaylistUiState?.playlistId == playlistId) return
 
             shareDownloadPrompt = null
             pendingSharedVideoId = null
-            sharePlaylistPrompt = YoutubePlaylistDownloadInfo(playlistId, "")
+            openSharedPlaylistPrompt(playlistId)
             loadUrl(playlistUrl)
             screenManager.openScreen(Screen.SEARCH)
             return

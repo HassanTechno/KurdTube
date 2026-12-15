@@ -64,6 +64,12 @@
     <string name="toast_playlist_download_partial">Lîsteya lêdanê li Daxistinê hate zêdekirin, lê %1$d stran nehatin daxistin.</string>
     <string name="toast_playlist_download_failed">Ji vê lîsteya lêdanê ti stran nehat daxistin.</string>
     <string name="dialog_download_playlist_progress">%1$d / %2$d</string>
+    <string name="dialog_download_playlist_title">Lîsteya lêdanê tê daxistin</string>
+    <string name="dialog_download_creating_title">Lîsteya lêdanê tê çêkirin</string>
+    <string name="dialog_download_creating_playlist">Hemû stran hatin daxistin. Pelê lîsteya lêdanê tê çêkirin…</string>
+    <string name="dialog_download_converting_song">Strana %1$d ji %2$d tê veguheztin bo MP3…</string>
+    <string name="dialog_download_completed_text">Hemû stran hatin daxistin û wek lîsteya lêdanê hatin zêdekirin.</string>
+    <string name="dialog_download_playlist_ready">Lîsteya lêdanê amade ye</string>
     <string name="dialog_download_preparing">Tê amadekirin…</string>
 
     <string name="notification_channel_download_progress">Pêşveçûna daxistinê</string>
@@ -73,7 +79,7 @@
     <string name="notification_download_title">Stran tê daxistin</string>
     <string name="notification_download_in_progress">Tê daxistin…</string>
     <string name="notification_download_preparing">Stran tê amadekirin…</string>
-    <string name="notification_download_progress_text">%1$d%% • %2$.1f / %3$.1f MB</string>
+    <string name="notification_download_progress_text">%1$.1f / %2$.1f MB</string>
     <string name="notification_download_completed_title">Daxistin qediya</string>
     <string name="notification_download_completed_text">%1$s li Daxistinê hate zêdekirin.</string>
     <string name="notification_download_cancel">Betal bike</string>
@@ -88,7 +94,12 @@
 
     <string name="dialog_share_download_title">Vîdyo bê daxistin?</string>
     <string name="dialog_share_playlist_title">Lîsteya lêdanê ya parvekirî were împortkirin?</string>
-    <string name="dialog_share_playlist_description">Girêdana lîsteya lêdanê ji derveyî KurdTube hat wergirtin. Daxistin hemû stranan û lîsteyê li pirtûkxaneya te zêde dike.</string>
+    <string name="dialog_share_playlist_description">Girêdana lîsteya lêdanê ji derveyî KurdTube hat wergirtin. Stranên ku dixwazî hilbijêre; tenê ew ê bêne daxistin.</string>
+    <string name="dialog_share_playlist_loading">Stranên lîsteya lêdanê têne barkirin…</string>
+    <string name="dialog_share_playlist_error">Ev lîsteya lêdanê nehat barkirin. Girêdana xwe an VPN-ê kontrol bike û dîsa biceribîne.</string>
+    <string name="dialog_share_playlist_selected">%1$d ji %2$d hat hilbijartin</string>
+    <string name="dialog_share_playlist_select_none">Hemûyan paqij bike</string>
+    <string name="dialog_share_playlist_download">Hilbijartî daxîne</string>
     <string name="dialog_button_cancel">Betal bike</string>
     <string name="toast_share_no_youtube_link">Girêdana YouTube nehat dîtin.</string>
 

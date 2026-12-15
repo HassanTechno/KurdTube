@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.MainViewModel
 import com.techno.kurdtube.R
+import com.techno.kurdtube.backend.download.PlaylistItemState
 import com.techno.kurdtube.backend.download.PlaylistStage
 import com.techno.kurdtube.backend.library.Playlist
 import com.techno.kurdtube.backend.library.Song
@@ -45,7 +46,7 @@ fun MainComponent(
     val filePermissionManager = viewModel.libraryManager.filePermissionManager
     val downloadState = downloadManager.getDownloadState()
     val shareDownloadPrompt = viewModel.shareDownloadPrompt
-    val sharePlaylistPrompt = viewModel.sharePlaylistPrompt
+    val sharedPlaylistUiState = viewModel.sharedPlaylistUiState
 
     // While a playlist is resolved/downloaded/created, its songs belong to the
     // pending playlist row. Showing them in the Songs tab as well would duplicate
@@ -61,16 +62,29 @@ fun MainComponent(
                     it.isNotBlank() &&
                     it != downloadState.playlistName
             }
+    val playingSong = playerManager.getPlayerState().currentSong
     val pendingPlaylist =
         if (isPlaylistDownload) {
             PendingPlaylistUi(
                 name = downloadState.playlistName.ifBlank { downloadState.fileName },
                 progress = downloadState.playlistOverallProgress,
+                completed = downloadState.playlistStage == PlaylistStage.COMPLETED,
+                indeterminate =
+                    downloadState.playlistStage == PlaylistStage.RESOLVING ||
+                        downloadState.playlistStage == PlaylistStage.CREATING,
                 songs =
                     downloadState.playlistItems.mapIndexed { index, item ->
                         PendingPlaylistSongUi(
                             title = item.title,
                             progress = downloadState.playlistItemProgress(index),
+                            completed = item.state == PlaylistItemState.COMPLETED,
+                            failed = item.state == PlaylistItemState.FAILED,
+                            indeterminate =
+                                item.state == PlaylistItemState.DOWNLOADING &&
+                                    index + 1 == downloadState.playlistIndex &&
+                                    downloadState.processing,
+                            playing = item.song?.contentUri == playingSong?.contentUri,
+                            song = item.song,
                         )
                     },
             )
@@ -310,6 +324,14 @@ fun MainComponent(
                                                 onClickBack = {
                                                     selectedPlaylistState = null
                                                 },
+                                                onClickPendingSong = { song ->
+                                                    playerManager.play(
+                                                        songList = listOf(song),
+                                                        song = song,
+                                                        shuffle = false,
+                                                    )
+                                                    screenManager.openScreen(Screen.PLAYER)
+                                                },
                                                 onDeleteSelectedPlaylists = { playlists ->
                                                     playlistsToDelete = playlists
                                                 },
@@ -465,29 +487,19 @@ fun MainComponent(
                     }
                 }
 
-                sharePlaylistPrompt != null -> {
-                    DialogComponent(
-                        titleId = R.string.dialog_share_playlist_title,
-                        iconId = R.drawable.icon_playlist,
-                        buttons =
-                            listOf(
-                                DialogButton(
-                                    textId = R.string.button_download_playlist,
-                                    onClick = { viewModel.startSharedPlaylistDownload() },
-                                    enabled = !downloadState.active && !downloadState.processing,
-                                ),
-                                DialogButton(
-                                    textId = R.string.dialog_button_cancel,
-                                    onClick = { viewModel.clearSharePlaylistPrompt() },
-                                ),
-                            ),
+                sharedPlaylistUiState != null -> {
+                    SharedPlaylistDialogComponent(
+                        state = sharedPlaylistUiState,
+                        onToggleVideo = { viewModel.toggleSharedPlaylistVideo(it) },
+                        onToggleAll = { viewModel.toggleAllSharedPlaylistVideos() },
+                        onRetry = { viewModel.retrySharedPlaylistResolution() },
+                        onDownload = { viewModel.startSharedPlaylistDownload() },
                         onDismiss = { viewModel.clearSharePlaylistPrompt() },
-                    ) {
-                        Text(
-                            text = stringResource(id = R.string.dialog_share_playlist_description),
-                            maxLines = 4,
-                        )
-                    }
+                        downloadEnabled =
+                            !downloadState.active &&
+                                !downloadState.processing &&
+                                !isPlaylistDownload,
+                    )
                 }
 
                 viewModel.cutState != null -> {

@@ -172,7 +172,6 @@ class DownloadService : Service() {
                 else -> {
                     localized.getString(
                         R.string.notification_download_progress_text,
-                        percent,
                         progressBytes / 1_000_000f,
                         totalBytes / 1_000_000f,
                     )

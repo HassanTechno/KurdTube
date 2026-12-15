@@ -1,11 +1,8 @@
 package com.techno.kurdtube.frontend.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -99,15 +96,7 @@ fun SelectionToolbar(
                     enabled = action.enabled && selectedCount > 0,
                     modifier =
                         Modifier
-                            .padding(horizontal = 2.dp)
-                            .border(
-                                border =
-                                    BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                    ),
-                                shape = CircleShape,
-                            ),
+                            .padding(horizontal = 2.dp),
                 ) {
                     Icon(
                         painter = painterResource(id = action.iconId),
@@ -128,15 +117,7 @@ fun SelectionToolbar(
         } else {
             IconButton(
                 onClick = onToggleSelection,
-                modifier =
-                    Modifier.border(
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            ),
-                        shape = CircleShape,
-                    ),
+                modifier = Modifier,
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.icon_select),

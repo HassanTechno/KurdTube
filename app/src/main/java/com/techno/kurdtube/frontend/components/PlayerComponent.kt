@@ -1,15 +1,14 @@
 package com.techno.kurdtube.frontend.components
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -17,6 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.player.PlayerAction
@@ -40,15 +40,7 @@ fun PlayerComponent(
             DateUtils.formatElapsedTime(state.duration / 1000L)
         }
 
-    val buttonBorder =
-        Modifier.border(
-            border =
-                BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                ),
-            shape = CircleShape,
-        )
+    val buttonBorder = Modifier
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -122,70 +114,75 @@ fun PlayerComponent(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
-        ) {
-            IconButton(
-                onClick = { onClick(PlayerAction.REPEAT, null) },
-                modifier = buttonBorder,
+        // In RTL languages the row would put "next" on the left and "previous" on
+        // the right while the arrow icons keep pointing the other way. Keeping the
+        // transport controls LTR makes the arrows match the buttons in every language.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.icon_player_repeat),
-                    contentDescription = stringResource(id = R.string.player_repeat),
-                    modifier = Modifier.alpha(if (state.isRepeat) 1f else 0.5f),
-                )
-            }
+                IconButton(
+                    onClick = { onClick(PlayerAction.REPEAT, null) },
+                    modifier = buttonBorder,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_player_repeat),
+                        contentDescription = stringResource(id = R.string.player_repeat),
+                        modifier = Modifier.alpha(if (state.isRepeat) 1f else 0.5f),
+                    )
+                }
 
-            IconButton(
-                onClick = { onClick(PlayerAction.PREVIOUS, null) },
-                modifier = buttonBorder,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.icon_player_previous),
-                    contentDescription = stringResource(id = R.string.player_previous),
-                )
-            }
+                IconButton(
+                    onClick = { onClick(PlayerAction.PREVIOUS, null) },
+                    modifier = buttonBorder,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_player_previous),
+                        contentDescription = stringResource(id = R.string.player_previous),
+                    )
+                }
 
-            FloatingActionButton(
-                onClick = { onClick(PlayerAction.PLAY_PAUSE, null) },
-                modifier = buttonBorder,
-            ) {
-                val drawable =
-                    if (state.isPlaying) {
-                        R.drawable.icon_player_pause
-                    } else {
-                        R.drawable.icon_player_play
-                    }
-                Icon(
-                    painter = painterResource(id = drawable),
-                    contentDescription = stringResource(id = R.string.player_playpause),
-                )
-            }
+                FloatingActionButton(
+                    onClick = { onClick(PlayerAction.PLAY_PAUSE, null) },
+                    modifier = buttonBorder,
+                ) {
+                    val drawable =
+                        if (state.isPlaying) {
+                            R.drawable.icon_player_pause
+                        } else {
+                            R.drawable.icon_player_play
+                        }
+                    Icon(
+                        painter = painterResource(id = drawable),
+                        contentDescription = stringResource(id = R.string.player_playpause),
+                    )
+                }
 
-            IconButton(
-                onClick = { onClick(PlayerAction.NEXT, null) },
-                modifier = buttonBorder,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.icon_player_next),
-                    contentDescription = stringResource(id = R.string.player_next),
-                )
-            }
+                IconButton(
+                    onClick = { onClick(PlayerAction.NEXT, null) },
+                    modifier = buttonBorder,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_player_next),
+                        contentDescription = stringResource(id = R.string.player_next),
+                    )
+                }
 
-            IconButton(
-                onClick = { onClick(PlayerAction.SHUFFLE, null) },
-                modifier = buttonBorder,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.icon_player_shuffle),
-                    contentDescription = stringResource(id = R.string.player_shuffle),
-                    modifier = Modifier.alpha(if (state.isShuffle) 1f else 0.5f),
-                )
+                IconButton(
+                    onClick = { onClick(PlayerAction.SHUFFLE, null) },
+                    modifier = buttonBorder,
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.icon_player_shuffle),
+                        contentDescription = stringResource(id = R.string.player_shuffle),
+                        modifier = Modifier.alpha(if (state.isShuffle) 1f else 0.5f),
+                    )
+                }
             }
         }
 

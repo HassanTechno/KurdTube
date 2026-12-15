@@ -1,10 +1,7 @@
 package com.techno.kurdtube.frontend.components
 
 import androidx.compose.animation.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -15,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.R
 import com.techno.kurdtube.frontend.modifiers.DraggableState
 import com.techno.kurdtube.frontend.modifiers.draggableAfterLongClick
-import kotlin.math.roundToInt
 
 @Composable
 fun DownloadButtonComponent(
@@ -42,15 +38,7 @@ fun DownloadButtonComponent(
             },
             text = { Text(text = downloadText) },
             onClick = onClick,
-            modifier =
-                Modifier.border(
-                    border =
-                        BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                        ),
-                    shape = RoundedCornerShape(16.dp),
-                ),
+            modifier = Modifier,
         )
     }
 }
@@ -77,7 +65,7 @@ fun DownloadProgressChipComponent(
                     strokeWidth = 2.dp,
                 )
             },
-            text = { Text(text = "${(progress.coerceIn(0f, 1f) * 100).roundToInt()}%") },
+            text = { Text(text = stringResource(id = R.string.notification_download_in_progress)) },
             onClick = onClick,
         )
     }

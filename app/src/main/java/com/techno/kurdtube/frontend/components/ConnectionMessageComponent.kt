@@ -1,7 +1,5 @@
 package com.techno.kurdtube.frontend.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -98,15 +95,7 @@ fun ConnectionMessageComponent(
                 modifier =
                     Modifier
                         .padding(top = 4.dp)
-                        .fillMaxWidth()
-                        .border(
-                            border =
-                                BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                ),
-                            shape = CircleShape,
-                        ),
+                        .fillMaxWidth(),
             ) {
                 Text(text = action.text)
             }

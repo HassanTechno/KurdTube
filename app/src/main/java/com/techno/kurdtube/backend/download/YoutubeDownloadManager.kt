@@ -108,6 +108,8 @@ class YoutubeDownloadManager(
     fun startPlaylist(
         playlistInfo: YoutubePlaylistDownloadInfo,
         bufferBytes: Long,
+        /** Only these videos of the playlist; null downloads the whole playlist. */
+        selectedVideoIds: Set<String>? = null,
         onSongDownloaded: (song: Song, videoId: String, removedUris: Set<Uri>) -> Unit,
         onFinished: (downloaded: Int, failed: Int) -> Unit,
     ) {
@@ -128,9 +130,15 @@ class YoutubeDownloadManager(
                         }
 
                     val title = playlist.title.ifBlank { playlistInfo.title }
-                    val videos = playlist.videos
+                    val videos =
+                        playlist.videos
+                            .filter { video ->
+                                selectedVideoIds == null || video.videoId in selectedVideoIds
+                            }
+                            // A playlist may contain the same video twice; download it once.
+                            .distinctBy { video -> video.videoId }
                     if (videos.isEmpty()) {
-                        throw YoutubeResolutionException("the playlist has no videos")
+                        throw YoutubeResolutionException("the playlist has no selected videos")
                     }
 
                     DownloadService.start(context, title)
@@ -204,8 +212,9 @@ class YoutubeDownloadManager(
                             downloaded++
                             sync {
                                 downloadState.setPlaylistItemState(
-                                    index,
-                                    PlaylistItemState.COMPLETED,
+                                    index = index,
+                                    state = PlaylistItemState.COMPLETED,
+                                    song = song,
                                 )
                                 onSongDownloaded(song, video.videoId, removedUris.toSet())
                             }

@@ -2,15 +2,16 @@ package com.techno.kurdtube.frontend.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -21,47 +22,43 @@ import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.library.Playlist
 import com.techno.kurdtube.backend.library.Song
 
-
 @ExperimentalMaterial3Api
 @ExperimentalFoundationApi
 @Composable
 fun CreatePlaylistDialogComponent(
     songs: List<Song>,
     onClickCreate: (name: String, playlist: List<String>) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-
     val playlistName = remember { mutableStateOf("") }
     val selectedSongUris = remember { mutableStateListOf<String>() }
 
     DialogComponent(
         titleId = R.string.dialog_create_playlist_title,
         iconId = R.drawable.icon_create,
-        buttons = listOf(
-            DialogButton(
-                textId = R.string.dialog_create_playlist_button_cancel,
-                onClick = onDismiss
+        buttons =
+            listOf(
+                DialogButton(
+                    textId = R.string.dialog_create_playlist_button_cancel,
+                    onClick = onDismiss,
+                ),
+                DialogButton(
+                    textId = R.string.dialog_create_playlist_button_create,
+                    onClick = {
+                        onClickCreate(playlistName.value, selectedSongUris.toList())
+                    },
+                    enabled = selectedSongUris.isNotEmpty() && playlistName.value.isNotBlank(),
+                ),
             ),
-            DialogButton(
-                textId = R.string.dialog_create_playlist_button_create,
-                onClick = {
-                    onClickCreate(playlistName.value, selectedSongUris.toList())
-                },
-                enabled = selectedSongUris.isNotEmpty() && playlistName.value.isNotBlank()
-            )
-        ),
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
     ) {
-
         ModifyPlaylistComponent(
             playlistName = playlistName,
             selectedSongUris = selectedSongUris,
-            allSongs = songs
+            allSongs = songs,
         )
-
     }
 }
-
 
 @ExperimentalMaterial3Api
 @ExperimentalFoundationApi
@@ -72,41 +69,39 @@ fun EditPlaylistDialogComponent(
     songs: List<Song>,
     onClickDelete: () -> Unit,
     onClickEdit: (name: String, playlist: List<String>) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-
     val playlistName = remember { mutableStateOf(playlistFile.name) }
     val selectedSongUris = remember { playlistSongUris.toMutableStateList() }
 
     DialogComponent(
         titleId = R.string.dialog_edit_playlist_title,
         iconId = R.drawable.icon_edit,
-        buttons = listOf(
-            DialogButton(
-                textId = R.string.dialog_edit_playlist_button_delete,
-                onClick = onClickDelete
+        buttons =
+            listOf(
+                DialogButton(
+                    textId = R.string.dialog_edit_playlist_button_delete,
+                    onClick = onClickDelete,
+                ),
+                DialogButton(
+                    textId = R.string.dialog_edit_playlist_button_cancel,
+                    onClick = onDismiss,
+                ),
+                DialogButton(
+                    textId = R.string.dialog_edit_playlist_button_save,
+                    onClick = {
+                        onClickEdit(playlistName.value, selectedSongUris.toList())
+                    },
+                    enabled = selectedSongUris.isNotEmpty() && playlistName.value.isNotBlank(),
+                ),
             ),
-            DialogButton(
-                textId = R.string.dialog_edit_playlist_button_cancel,
-                onClick = onDismiss
-            ),
-            DialogButton(
-                textId = R.string.dialog_edit_playlist_button_save,
-                onClick = {
-                    onClickEdit(playlistName.value, selectedSongUris.toList())
-                },
-                enabled = selectedSongUris.isNotEmpty() && playlistName.value.isNotBlank()
-            )
-        ),
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
     ) {
-
         ModifyPlaylistComponent(
             playlistName = playlistName,
             selectedSongUris = selectedSongUris,
-            allSongs = songs
+            allSongs = songs,
         )
-
     }
 }
 
@@ -115,10 +110,9 @@ fun EditPlaylistDialogComponent(
 private fun ModifyPlaylistComponent(
     playlistName: MutableState<String>,
     selectedSongUris: SnapshotStateList<String>,
-    allSongs: List<Song>
+    allSongs: List<Song>,
 ) {
     Column {
-
         OutlinedTextField(
             value = playlistName.value,
             onValueChange = { playlistName.value = it },
@@ -126,36 +120,45 @@ private fun ModifyPlaylistComponent(
                 Text(text = stringResource(id = R.string.dialog_createedit_playlist_label_name))
             },
             singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(
-                    id = R.string.dialog_createedit_playlist_title_selected,
-                    selectedSongUris.size
-                ),
-                modifier = Modifier.weight(1f)
+                text =
+                    stringResource(
+                        id = R.string.dialog_createedit_playlist_title_selected,
+                        selectedSongUris.size,
+                    ),
+                modifier = Modifier.weight(1f),
             )
-            TextButton(
+            GradientButton(
                 onClick = {
                     selectedSongUris.apply {
                         clear()
                         addAll(allSongs.map { it.contentUri.toString() })
                     }
                 },
-                modifier = Modifier.padding(4.dp)
+                modifier = Modifier.padding(4.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.primary,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(text = stringResource(id = R.string.dialog_createedit_playlist_button_select_all))
+                Text(
+                    text = stringResource(id = R.string.dialog_createedit_playlist_button_select_all),
+                    maxLines = 1,
+                )
             }
         }
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
         ) {
             items(allSongs) { song ->
 
@@ -167,16 +170,15 @@ private fun ModifyPlaylistComponent(
                     maxLines = 1,
                     checked = isSelected,
                     onCheckedChange = {
-                        if (selectedSongUris.any { it == songUri })
+                        if (selectedSongUris.any { it == songUri }) {
                             selectedSongUris.remove(songUri)
-                        else
+                        } else {
                             selectedSongUris.add(songUri)
+                        }
                     },
-                    modifier = Modifier.padding(4.dp)
+                    modifier = Modifier.padding(4.dp),
                 )
-
             }
         }
-
     }
 }

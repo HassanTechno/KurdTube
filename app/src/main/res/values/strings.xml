@@ -10,6 +10,8 @@
 
     <string name="button_download">Download</string>
     <string name="button_download_playlist">Download playlist</string>
+    <string name="dialog_download_playlist_select_title">Choose playlist songs</string>
+    <string name="dialog_download_playlist_select_description">Choose the songs you want to download; only the selected songs will be downloaded.</string>
 
     <string name="selection_start">Select</string>
     <string name="selection_cancel">Cancel selection</string>
@@ -48,7 +50,6 @@
 
     <string name="toast_app_permission_request_denied">The app does not work without this permission.</string>
 
-    <string name="dialog_file_permission_request">Please grant the permission to modify this file.</string>
     <string name="toast_file_permission_request_denied">Can\'t modify this file without the permission.</string>
 
     <string name="dialog_download_title">Downloading</string>
@@ -148,6 +149,8 @@
     <string name="dialog_update_install_permission">Allow KurdTube to install this update, then return to the app.</string>
     <string name="dialog_update_browser_hint">Download opens the signed APK in your phone browser. When the download finishes, open it from Downloads and confirm the installation.</string>
     <string name="dialog_update_browser_unavailable">No browser app could be opened. Open the release page manually.</string>
+    <string name="update_notes_1_3_7">• The YouTube page now follows the app\'s light or dark theme.\n• Buttons outside Downloads and the player are borderless with a black-and-white 3D gradient.\n• Media controls and notifications show the all-white KurdTube falcon on a transparent background.\n• The bottom navigation bar is now a floating capsule.\n• Player time uses English digits in every language.\n• A Support button under Language opens the KurdTube support page in the browser.\n• Update notes and notifications now follow the selected app language.</string>
+    <string name="update_notes_1_3_8">• The falcon artwork stays visible on light and dark media cards and notifications.\n• Deleting songs no longer shows repeated permission prompts; selected songs are deleted together.\n• Download dialog buttons now use the borderless black-and-white 3D gradient style.\n• The playlist download button now lets you choose which songs to download.\n• The player play/pause button now uses the 3D gradient style.\n• After a download finishes, the Download button stays available for more downloads.</string>
 
     <string name="dialog_create_playlist_title">Create Playlist</string>
     <string name="dialog_create_playlist_button_create">Create</string>
@@ -207,6 +210,11 @@
 
     <string name="setting_title_language">Language</string>
     <string name="setting_description_language">Choose the language of the app.</string>
+
+    <string name="setting_title_support">Support KurdTube</string>
+    <string name="setting_description_support">Open the support page in your browser.</string>
+    <string name="setting_support_button">Support</string>
+    <string name="setting_support_error">No browser app found.</string>
 
     <string name="setting_theme_option_auto">Auto</string>
     <string name="setting_theme_option_dark">Dark</string>

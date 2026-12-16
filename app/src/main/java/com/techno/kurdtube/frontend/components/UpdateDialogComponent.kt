@@ -16,6 +16,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.update.Update
+import com.techno.kurdtube.backend.update.UpdateNotes
 
 /**
  * Shows a newer release and its notes. Download opens the APK URL in the phone
@@ -40,6 +41,14 @@ fun UpdateDialogComponent(
                 textId = R.string.dialog_update_button_open,
                 onClick = onOpen,
             )
+        }
+
+    val descriptionResourceId = UpdateNotes.descriptionResourceId(update.version)
+    val description =
+        if (descriptionResourceId != null) {
+            stringResource(id = descriptionResourceId)
+        } else {
+            UpdateNotes.resolveDescription(null, update.description)
         }
 
     DialogComponent(
@@ -78,7 +87,7 @@ fun UpdateDialogComponent(
                         .heightIn(max = 320.dp)
                         .verticalScroll(rememberScrollState()),
             ) {
-                Text(text = update.description)
+                Text(text = description)
             }
 
             Text(

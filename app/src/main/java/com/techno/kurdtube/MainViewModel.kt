@@ -60,6 +60,8 @@ data class SharedPlaylistUiState(
     val selectedVideoIds: Set<String> = emptySet(),
     val loading: Boolean = true,
     val failed: Boolean = false,
+    /** False when the playlist is opened from the in-app browser. */
+    val fromSharedLink: Boolean = true,
 ) {
     val allSelected: Boolean
         get() = videos.isNotEmpty() && selectedVideoIds.size == videos.size
@@ -242,7 +244,12 @@ class MainViewModel(
     fun startDownload() {
         val downloadInfo = downloadInfoState ?: return
 
-        if (downloadManager.isBusy()) return
+        if (downloadManager.isBusy()) {
+            if (downloadManager.getDownloadState().processing) {
+                showToast(R.string.toast_download_preparing)
+            }
+            return
+        }
 
         val videoId = YoutubeApi.extractVideoId(downloadInfo.videoUrl.toString())
         if (videoId != null && libraryManager.findDownloadedSong(videoId) != null) {
@@ -299,7 +306,12 @@ class MainViewModel(
     fun startPlaylistDownload(selectedVideoIds: Set<String>? = null) {
         val playlistInfo = playlistInfoState ?: return
 
-        if (downloadManager.isBusy()) return
+        if (downloadManager.isBusy()) {
+            if (downloadManager.getDownloadState().processing) {
+                showToast(R.string.toast_download_preparing)
+            }
+            return
+        }
 
         if (permissionManager.getMissingPermission() != null) {
             pendingDownload = true
@@ -408,10 +420,14 @@ class MainViewModel(
 
     fun hideDownloadDialog() {
         val downloadState = downloadManager.getDownloadState()
-        downloadState.hide()
-        if (downloadState.playlistStage != PlaylistStage.COMPLETED) {
-            showToast(R.string.toast_download_hidden)
+        if (downloadState.playlistStage == PlaylistStage.COMPLETED) {
+            // The Done button closes the completed dialog right away so the
+            // browser's Download buttons return without waiting for the timer.
+            downloadState.finishPlaylist()
+            return
         }
+        downloadState.hide()
+        showToast(R.string.toast_download_hidden)
     }
 
     fun showDownloadDialog() {
@@ -512,7 +528,9 @@ class MainViewModel(
                         current.copy(loading = false, failed = true)
                     } else {
                         current.copy(
-                            title = resolved?.title.orEmpty(),
+                            title =
+                                resolved?.title?.takeIf { it.isNotBlank() }
+                                    ?: current.title,
                             videos = videos,
                             selectedVideoIds = videos.map { it.videoId }.toSet(),
                             loading = false,
@@ -525,6 +543,28 @@ class MainViewModel(
 
     fun clearSharePlaylistPrompt() {
         sharedPlaylistUiState = null
+    }
+
+    /**
+     * Opens the song picker for the playlist page in the in-app browser. The
+     * videos are resolved first, so the user chooses which songs to download.
+     */
+    fun openPlaylistSongPicker() {
+        val playlistInfo = playlistInfoState ?: return
+        if (downloadManager.isBusy()) {
+            if (downloadManager.getDownloadState().processing) {
+                showToast(R.string.toast_download_preparing)
+            }
+            return
+        }
+
+        sharedPlaylistUiState =
+            SharedPlaylistUiState(
+                playlistId = playlistInfo.playlistId,
+                title = playlistInfo.title,
+                fromSharedLink = false,
+            )
+        resolveSharedPlaylist(playlistInfo.playlistId)
     }
 
     // share ==========================================

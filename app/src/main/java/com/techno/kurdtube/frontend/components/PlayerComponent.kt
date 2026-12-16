@@ -1,6 +1,5 @@
 package com.techno.kurdtube.frontend.components
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,10 +7,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.player.PlayerAction
 import com.techno.kurdtube.backend.player.PlayerState
+import com.techno.kurdtube.backend.utils.TimeFormat
 
 @Composable
 fun PlayerComponent(
@@ -33,11 +33,11 @@ fun PlayerComponent(
 
     val positionString =
         remember(state.position) {
-            DateUtils.formatElapsedTime(state.position / 1000L)
+            TimeFormat.elapsedTime(state.position / 1000L)
         }
     val durationString =
         remember(state.duration) {
-            DateUtils.formatElapsedTime(state.duration / 1000L)
+            TimeFormat.elapsedTime(state.duration / 1000L)
         }
 
     val buttonBorder = Modifier
@@ -147,7 +147,7 @@ fun PlayerComponent(
                     )
                 }
 
-                FloatingActionButton(
+                GradientFloatingActionButton(
                     onClick = { onClick(PlayerAction.PLAY_PAUSE, null) },
                     modifier = buttonBorder,
                 ) {

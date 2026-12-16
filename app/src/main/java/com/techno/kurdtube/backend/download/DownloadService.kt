@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.techno.kurdtube.MainActivity
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.locale.LocaleManager
+import com.techno.kurdtube.backend.notification.AppNotificationIcons
 import com.techno.kurdtube.backend.utils.LOG
 
 /**
@@ -181,7 +182,8 @@ class DownloadService : Service() {
         val builder =
             NotificationCompat
                 .Builder(this, PROGRESS_CHANNEL_ID)
-                .setSmallIcon(R.drawable.icon_download)
+                .setSmallIcon(R.drawable.ic_stat_kurdtube)
+                .setLargeIcon(AppNotificationIcons.largeIcon(this))
                 .setContentTitle(fileName.ifBlank { localized.getString(R.string.notification_download_title) })
                 .setContentText(progressText)
                 .setContentIntent(openAppPendingIntent(this))
@@ -347,7 +349,8 @@ class DownloadService : Service() {
             val notification =
                 NotificationCompat
                     .Builder(context, COMPLETE_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.icon_download)
+                    .setSmallIcon(R.drawable.ic_stat_kurdtube)
+                    .setLargeIcon(AppNotificationIcons.largeIcon(context))
                     .setContentTitle(localized.getString(R.string.notification_download_completed_title))
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))

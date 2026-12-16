@@ -151,6 +151,7 @@ fun MainComponent(
                         Screen.SEARCH -> {
                             Box {
                                 BrowserComponent(
+                                    darkTheme = viewModel.getTheme(),
                                     onLoad = { browser, isFirst ->
                                         if (isFirst) {
                                             val sharedUrl = viewModel.consumePendingUrl()
@@ -205,10 +206,9 @@ fun MainComponent(
                                         visible =
                                             viewModel.hasFoundPlaylistInfo() &&
                                                 !downloadState.active &&
-                                                !downloadState.processing &&
                                                 !isPlaylistDownload,
                                         onClick = {
-                                            viewModel.startPlaylistDownload()
+                                            viewModel.openPlaylistSongPicker()
                                         },
                                         textId = R.string.button_download_playlist,
                                     )
@@ -217,7 +217,6 @@ fun MainComponent(
                                         visible =
                                             viewModel.hasFoundDownloadInfo() &&
                                                 !downloadState.active &&
-                                                !downloadState.processing &&
                                                 !isPlaylistDownload,
                                         onClick = {
                                             viewModel.startDownload()
@@ -439,12 +438,11 @@ fun MainComponent(
                         onResult = { success ->
                             val request =
                                 filePermissionManager.getRequest() ?: return@FilePermissionHandler
+                            filePermissionManager.clearRequest()
+                            if (!success) {
+                                viewModel.showToast(R.string.toast_file_permission_request_denied)
+                            }
                             request.onResult(success)
-                            filePermissionManager.clearRequest()
-                        },
-                        onDeny = {
-                            viewModel.showToast(R.string.toast_file_permission_request_denied)
-                            filePermissionManager.clearRequest()
                         },
                     )
                 }

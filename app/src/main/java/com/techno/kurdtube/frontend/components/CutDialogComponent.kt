@@ -1,6 +1,5 @@
 package com.techno.kurdtube.frontend.components
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techno.kurdtube.CutUiState
 import com.techno.kurdtube.R
+import com.techno.kurdtube.backend.utils.TimeFormat
 import kotlin.math.roundToInt
 
 /**
@@ -209,4 +209,4 @@ fun CutDialogComponent(
     }
 }
 
-private fun formatTime(positionMs: Long): String = DateUtils.formatElapsedTime(positionMs.coerceAtLeast(0L) / 1000L)
+private fun formatTime(positionMs: Long): String = TimeFormat.elapsedTime(positionMs.coerceAtLeast(0L) / 1000L)

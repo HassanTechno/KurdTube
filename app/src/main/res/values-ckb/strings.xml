@@ -7,6 +7,8 @@
 
     <string name="button_download">داگرتن</string>
     <string name="button_download_playlist">لیستی لێدان دابگرە</string>
+    <string name="dialog_download_playlist_select_title">گۆرانییەکانی لیستی لێدان هەڵبژێرە</string>
+    <string name="dialog_download_playlist_select_description">ئەو گۆرانییانە هەڵبژێرە کە دەتەوێت دایانبگریت؛ تەنها هەڵبژێردراوەکان دادەگیرێن.</string>
 
     <string name="selection_start">هەڵبژاردن</string>
     <string name="selection_cancel">پاشگەزبوونەوە لە هەڵبژاردن</string>
@@ -45,14 +47,13 @@
 
     <string name="toast_app_permission_request_denied">بەبێ ئەم مۆڵەتە ئەپەکە کار ناکات.</string>
 
-    <string name="dialog_file_permission_request">تکایە مۆڵەتی دەستکاریکردنی ئەم فایلە بدە.</string>
     <string name="toast_file_permission_request_denied">بەبێ مۆڵەت ناتوانرێت ئەم فایلە دەستکاری بکرێت.</string>
 
     <string name="dialog_download_title">داگرتن</string>
     <string name="dialog_download_error">هەڵەیەک ڕوویدا. دووبارە هەوڵ بدەرەوە.</string>
     <string name="dialog_download_progress">%.1f مگابایت</string>
     <string name="dialog_download_speed">%.1f مگابایت/چرکە</string>
-    <string name="dialog_download_button_cancel">پاشگەزبوون لە داگرتن</string>
+    <string name="dialog_download_button_cancel">پاشگەزبوون</string>
     <string name="dialog_download_button_hide">شاردنەوە</string>
     <string name="toast_download_hidden">داگرتن لە پاشەوە بەردەوام دەبێت.</string>
     <string name="toast_download_preparing">داگرتن تەواو بوو؛ گۆرانی ئامادە دەکرێت…</string>
@@ -145,6 +146,8 @@
     <string name="dialog_update_install_permission">ڕێگە بە KurdTube بدە ئەم نوێکردنەوەیە دابمەزرێنێت، پاشان بگەڕێوە بۆ بەرنامەکە.</string>
     <string name="dialog_update_browser_hint">داگرتن APKی واژووکراو لە وێبگەڕی مۆبایلەکەت دەکاتەوە. کاتێک داگرتن تەواو بوو، لە داگرتنەکان بیکەرەوە و دامەزراندنەکە پشتڕاست بکەرەوە.</string>
     <string name="dialog_update_browser_unavailable">هیچ وێبگەڕێک نەکرایەوە. لاپەڕەی وەشانەکان بە دەستی بکەرەوە.</string>
+    <string name="update_notes_1_3_7">• لاپەڕەی یوتیوب ئێستا شوێن دۆخی ڕووناک یان تاریکی ئەپ دەکەوێت.\n• دوگمەکانی دەرەوەی داگرتنەکان و پلەیەر بێ چوارچێوەن و گرادیانێکی ڕەش-سپی سێ‌بعدییان هەیە.\n• کۆنترۆڵەکانی میدیا و ئاگادارکردنەوەکان لوگوی سپی تەواوی KurdTube لەسەر پاشبنەمای شەفاف پیشان دەدەن.\n• شریتی ئاڕاستەی خوارەوە ئێستا کپسولێکی شناوە.\n• کاتی پلەیەر بە هەموو زمانەکان بە ژمارەی ئینگلیزی پیشان دەدرێت.\n• دوگمەی پشتگیری لە ژێر زمان لە ڕێکخستنەکان لاپەڕەی پشتگیری لە وێبگەڕ دەکاتەوە.\n• تێبینییەکانی نوێکردنەوە و ئاگادارکردنەوەکان بەپێی زمانی هەڵبژێردراوی ئەپ دەگۆڕێن.</string>
+    <string name="update_notes_1_3_8">• وێنەی هەڵۆکە لەسەر کارتی میدیا و ئاگادارکردنەوەکان لە دۆخی ڕووناک و تاریکدا دەردەکەوێت.\n• سڕینەوەی گۆرانییەکان ئیتر داواکاری مۆڵەتی دووبارە پیشان نادات؛ گۆرانییە هەڵبژێردراوەکان پێکەوە دەسڕدرێنەوە.\n• دوگمەکانی دیالۆگی داگرتن ئێستا شێوازی گرادیانی ڕەش-سپی سێ‌بعدی بێ چوارچێوە بەکاردەهێنن.\n• دوگمەی داگرتنی لیستی لێدان ئێستا ڕێگەت پێدەدات هەڵبژێری کامیان گۆرانی دابگریت.\n• دوگمەی لێدان/وەستان لە پلەیەر ئێستا شێوازی گرادیانی سێ‌بعدی هەیە.\n• دوای تەواوبوونی داگرتن، دوگمەی داگرتن بەردەست دەمێنێت بۆ داگرتنی فایلەکانی تر.</string>
 
     <string name="dialog_create_playlist_title">دروستکردنی لیستی لێدان</string>
     <string name="dialog_create_playlist_button_create">دروستکردن</string>
@@ -187,6 +190,11 @@
 
     <string name="setting_title_language">زمان</string>
     <string name="setting_description_language">زمانی ئەپ هەڵبژێرە.</string>
+
+    <string name="setting_title_support">پشتگیری لە KurdTube</string>
+    <string name="setting_description_support">لاپەڕەی پشتگیری لە وێبگەڕ بکەرەوە.</string>
+    <string name="setting_support_button">پشتگیری</string>
+    <string name="setting_support_error">هیچ وێبگەڕێک نەدۆزرایەوە.</string>
 
     <string name="setting_theme_option_auto">خۆکار</string>
     <string name="setting_theme_option_dark">تاریک</string>

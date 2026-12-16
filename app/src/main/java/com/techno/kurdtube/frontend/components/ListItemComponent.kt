@@ -86,12 +86,21 @@ fun SelectionToolbar(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
-            TextButton(onClick = onSelectAll) {
-                Text(text = stringResource(id = R.string.selection_select_all))
+            GradientButton(
+                onClick = onSelectAll,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.primary,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.selection_select_all),
+                    maxLines = 1,
+                )
             }
 
             actions.forEach { action ->
-                IconButton(
+                GradientIconButton(
                     onClick = action.onClick,
                     enabled = action.enabled && selectedCount > 0,
                     modifier =
@@ -105,7 +114,7 @@ fun SelectionToolbar(
                 }
             }
 
-            IconButton(
+            GradientIconButton(
                 onClick = onClearSelection,
                 modifier = Modifier.padding(start = 2.dp),
             ) {
@@ -115,7 +124,7 @@ fun SelectionToolbar(
                 )
             }
         } else {
-            IconButton(
+            GradientIconButton(
                 onClick = onToggleSelection,
                 modifier = Modifier,
             ) {

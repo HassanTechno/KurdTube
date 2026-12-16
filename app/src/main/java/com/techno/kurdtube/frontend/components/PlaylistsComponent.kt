@@ -243,7 +243,7 @@ private fun PlaylistListComponent(
                 }
             }
 
-            FloatingActionButton(
+            GradientFloatingActionButton(
                 onClick = onClickCreate,
                 modifier =
                     Modifier

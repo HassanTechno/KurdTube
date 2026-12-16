@@ -10,6 +10,8 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
 import android.webkit.*
 import androidx.annotation.RequiresApi
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.techno.kurdtube.backend.download.YoutubeApi
 import com.techno.kurdtube.backend.download.YoutubeDownloadInfo
 import com.techno.kurdtube.backend.download.YoutubePlaylistDownloadInfo
@@ -35,6 +37,53 @@ class YoutubeBrowser(
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = Client()
         webChromeClient = ChromeClient()
+    }
+
+    private var appliedDarkTheme: Boolean? = null
+
+    /** True once YouTube's own theme cookie is known to have the app theme. */
+    private var themeCookieApplied = false
+
+    /**
+     * Makes the embedded YouTube page follow the app theme. YouTube's own theme
+     * is forced through its `PREF` cookie; algorithmic darkening is only a
+     * fallback for when that cookie cannot be written. The page background also
+     * changes so loading frames match the app.
+     */
+    fun applyTheme(dark: Boolean) {
+        val changed = appliedDarkTheme != dark
+        if (!changed && themeCookieApplied) return
+
+        appliedDarkTheme = dark
+        setBackgroundColor(if (dark) DARK_BACKGROUND_COLOR else Color.WHITE)
+        themeCookieApplied = YouTubeTheme.apply(dark)
+        setAlgorithmicDarkening(dark && !themeCookieApplied)
+
+        // A new theme is only visible after YouTube renders the page again.
+        if (changed && url != null) {
+            reload()
+        }
+    }
+
+    private fun setAlgorithmicDarkening(enabled: Boolean) {
+        when {
+            WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING) -> {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, enabled)
+            }
+
+            WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK) -> {
+                WebSettingsCompat.setForceDark(
+                    settings,
+                    if (enabled) WebSettingsCompat.FORCE_DARK_ON else WebSettingsCompat.FORCE_DARK_OFF,
+                )
+            }
+
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                @Suppress("DEPRECATION")
+                settings.forceDark =
+                    if (enabled) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
+            }
+        }
     }
 
     var progressListener: ((Int) -> Unit)? = null
@@ -71,23 +120,54 @@ class YoutubeBrowser(
     /** Increases with every navigation, so an old player request is thrown away. */
     private var resolveGeneration = 0
 
+    /** The watch video whose stream is currently resolved for the page. */
+    private var currentVideoId: String? = null
+
     /**
      * Resets the download info for the new page and asks the player API for the audio
      * stream of a watch page. The stream is requested off the main thread and delivered
      * back with [post], so Compose state is only touched on the UI thread.
      */
-    fun onNavigated(url: String?) {
-        videoTitle = null
+    fun onNavigated(
+        url: String?,
+        isReload: Boolean = false,
+    ) {
+        val pageVideoId = url?.let(YoutubeApi::extractVideoId)
+        val pagePlaylistId = url?.let(YoutubeApi::extractPlaylistId)
+        val sameVideo =
+            pageVideoId != null &&
+                pageVideoId == currentVideoId &&
+                downloadUrl != null
+        val samePlaylist = pagePlaylistId == playlistId
+
+        fun updatePlaylistIfChanged() {
+            if (samePlaylist) return
+            playlistId = pagePlaylistId
+            playlistTitle = null
+            checkNewPlaylist()
+        }
+
+        // YouTube updates its history on the same watch page (for example when the
+        // player starts). Keep the resolved stream and Download button stable then,
+        // so a finished download does not make the button disappear.
+        if (sameVideo && !isReload) {
+            updatePlaylistIfChanged()
+            return
+        }
+
+        val keepResolvedInfo = sameVideo && isReload
+        currentVideoId = pageVideoId
         videoUrl = url?.let(Uri::parse)
-        downloadUrl = null
-        playlistId = url?.let(YoutubeApi::extractPlaylistId)
-        playlistTitle = null
 
         val generation = ++resolveGeneration
-        val videoId = url?.let(YoutubeApi::extractVideoId)
+        val videoId = pageVideoId
 
-        checkNewDownload()
-        checkNewPlaylist()
+        if (!keepResolvedInfo) {
+            videoTitle = null
+            downloadUrl = null
+            checkNewDownload()
+        }
+        updatePlaylistIfChanged()
 
         if (videoId == null) return
 
@@ -150,7 +230,16 @@ class YoutubeBrowser(
 
     fun reset() {
         clearCache(true)
-        CookieManager.getInstance().removeAllCookies(null)
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.removeAllCookies {
+            cookieManager.flush()
+            // Clearing the cookies also clears the theme; put it back so the
+            // next page does not load with YouTube's default theme. This waits
+            // for the asynchronous removal, which would otherwise delete the
+            // cookie that was just written.
+            themeCookieApplied = YouTubeTheme.apply(appliedDarkTheme ?: false, force = true)
+            setAlgorithmicDarkening(appliedDarkTheme == true && !themeCookieApplied)
+        }
     }
 
     class Client : WebViewClient() {
@@ -219,7 +308,7 @@ class YoutubeBrowser(
             super.doUpdateVisitedHistory(view, url, isReload)
 
             val browser = view as? YoutubeBrowser ?: return
-            browser.onNavigated(url)
+            browser.onNavigated(url, isReload)
         }
 
         override fun onPageStarted(
@@ -333,6 +422,9 @@ class YoutubeBrowser(
         }
     }
 }
+
+/** Matches the app's dark-mode surface colour. */
+private val DARK_BACKGROUND_COLOR = Color.rgb(0x12, 0x12, 0x12)
 
 /** `WebViewClient.ERROR_ABORTED`; the constant is not part of the public SDK. */
 private const val ERROR_ABORTED = -3

@@ -165,7 +165,7 @@ fun SongsComponent(
             }
 
             if (songs.isNotEmpty() && !selectionActive) {
-                FloatingActionButton(
+                GradientFloatingActionButton(
                     onClick = onClickShufflePlay,
                     modifier =
                         Modifier

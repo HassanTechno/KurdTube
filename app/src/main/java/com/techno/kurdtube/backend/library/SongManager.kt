@@ -64,8 +64,20 @@ class SongManager(
         return getSongFromFile(file)
     }
 
-    /** True when the MediaStore still owns the file behind [uri]. */
-    fun exists(uri: Uri): Boolean = runCatching { mediaStoreManager.getFileByUri(uri) }.isSuccess
+    /**
+     * True when the MediaStore still owns the file behind [uri]. A security
+     * exception is rethrown so callers can request consent instead of treating
+     * the file as already deleted.
+     */
+    fun exists(uri: Uri): Boolean =
+        try {
+            mediaStoreManager.getFileByUri(uri)
+            true
+        } catch (error: SecurityException) {
+            throw error
+        } catch (error: Exception) {
+            false
+        }
 
     fun getAllSongs(): List<Song> {
         val files =

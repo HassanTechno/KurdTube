@@ -7,6 +7,8 @@
 
     <string name="button_download">Daxîne</string>
     <string name="button_download_playlist">Lîsteya lêdanê daxîne</string>
+    <string name="dialog_download_playlist_select_title">Stranên lîsteya lêdanê hilbijêre</string>
+    <string name="dialog_download_playlist_select_description">Stranên ku dixwazî daxîne hilbijêre; tenê yên hilbijartî dê bêne daxistin.</string>
 
     <string name="selection_start">Hilbijêre</string>
     <string name="selection_cancel">Hilbijartinê betal bike</string>
@@ -45,14 +47,13 @@
 
     <string name="toast_app_permission_request_denied">Bê vê destûrê sepan naxebite.</string>
 
-    <string name="dialog_file_permission_request">Ji kerema xwe destûra guherandina vê pelê bide.</string>
     <string name="toast_file_permission_request_denied">Bê destûr ev pel nayê guherandin.</string>
 
     <string name="dialog_download_title">Tê daxistin</string>
     <string name="dialog_download_error">Çewtiyek çêbû. Dîsa biceribîne.</string>
     <string name="dialog_download_progress">%.1f MB</string>
     <string name="dialog_download_speed">%.1f MB/s</string>
-    <string name="dialog_download_button_cancel">Daxistinê betal bike</string>
+    <string name="dialog_download_button_cancel">Betal bike</string>
     <string name="dialog_download_button_hide">Veşêre</string>
     <string name="toast_download_hidden">Daxistin di paşnavê de berdewam dike.</string>
     <string name="toast_download_preparing">Daxistin qediya. Stran tê amadekirin…</string>
@@ -145,6 +146,8 @@
     <string name="dialog_update_install_permission">Destûrê bide KurdTube ku vê nûvekirinê saz bike, paşê vegere sepanê.</string>
     <string name="dialog_update_browser_hint">Daxîne APKya îmzekirî di geroka telefona te de vedike. Dema daxistin qediya, wê ji Daxistinê veke û sazkirinê piştrast bike.</string>
     <string name="dialog_update_browser_unavailable">Ti gerok nehat vekirin. Rûpela guhertoyan bi destan veke.</string>
+    <string name="update_notes_1_3_7">• Rûpela YouTube êdî li gorî moda ronî an tarî ya sepanê diguhere.\n• Bişkokên derveyî Daxistin û lêderê bê çarçove ne û xwedî gradyaneke reş-spî ya sê-alî ne.\n• Kontrolên medyayê û agahdarî nîşana KurdTube ya spî ya tam li ser paşxaneyeke şefaf nîşan didin.\n• Barika navîgasyonê ya jêrîn niha kapsûleke avbûyî ye.\n• Dema lêderê bi hemû zimanan bi jimareyên îngilîzî tê nîşandan.\n• Bişkoka Piştgiriyê li bin Ziman rûpela piştgiriyê di gerokê de vedike.\n• Nîşeyên nûvekirinê û agahdarî êdî li gorî zimanê hilbijartî yê sepanê diguherin.</string>
+    <string name="update_notes_1_3_8">• Wêneyê bazê li ser kartên medyayê û agahdariyan di moda ronî û tarî de xuya dimîne.\n• Jêbirina stranan êdî daxwazên destûrê yên dubare nîşan nade; stranên hilbijartî bi hev re têne jêbirin.\n• Bişkokên dîaloga daxistinê niha şêwaza gradyana reş-spî ya sê-alî ya bê çarçove bikar tînin.\n• Bişkoka daxistina lîsteya lêdanê niha destûrê dide te ku hilbijêrî kîjan stran bêne daxistin.\n• Bişkoka lêdan/rawestandinê ya lêderê niha xwedî şêwaza gradyana sê-alî ye.\n• Piştî qedandina daxistinê, bişkoka Daxîne ji bo daxistina pelên din berdest dimîne.</string>
 
     <string name="dialog_create_playlist_title">Lîsteya lêdanê çêbike</string>
     <string name="dialog_create_playlist_button_create">Çêbike</string>
@@ -204,6 +207,11 @@
 
     <string name="setting_title_language">Ziman</string>
     <string name="setting_description_language">Zimanê sepanê hilbijêre.</string>
+
+    <string name="setting_title_support">Piştgirî bide KurdTube</string>
+    <string name="setting_description_support">Rûpela piştgiriyê di geroka xwe de veke.</string>
+    <string name="setting_support_button">Piştgirî</string>
+    <string name="setting_support_error">Tu gerok nehat dîtin.</string>
 
     <string name="setting_theme_option_auto">Xweber</string>
     <string name="setting_theme_option_dark">Tarî</string>

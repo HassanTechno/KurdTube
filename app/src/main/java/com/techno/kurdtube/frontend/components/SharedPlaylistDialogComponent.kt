@@ -2,6 +2,7 @@ package com.techno.kurdtube.frontend.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +14,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,8 +24,9 @@ import com.techno.kurdtube.R
 import com.techno.kurdtube.SharedPlaylistUiState
 
 /**
- * Dialog for a playlist link shared from another app. The playlist is resolved first,
- * then the user selects the songs that should be downloaded.
+ * Dialog for choosing playlist songs, both for a playlist opened in the in-app
+ * browser and for a playlist link shared from another app. The playlist is resolved
+ * first, then the user selects the songs that should be downloaded.
  */
 @Composable
 fun SharedPlaylistDialogComponent(
@@ -76,8 +77,21 @@ fun SharedPlaylistDialogComponent(
             }
         }
 
+    val titleId =
+        if (state.fromSharedLink) {
+            R.string.dialog_share_playlist_title
+        } else {
+            R.string.dialog_download_playlist_select_title
+        }
+    val descriptionId =
+        if (state.fromSharedLink) {
+            R.string.dialog_share_playlist_description
+        } else {
+            R.string.dialog_download_playlist_select_description
+        }
+
     DialogComponent(
-        titleId = R.string.dialog_share_playlist_title,
+        titleId = titleId,
         iconId = R.drawable.icon_playlist,
         buttons = buttons,
         onDismiss = onDismiss,
@@ -112,7 +126,7 @@ fun SharedPlaylistDialogComponent(
                     }
 
                     Text(
-                        text = stringResource(id = R.string.dialog_share_playlist_description),
+                        text = stringResource(id = descriptionId),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -131,7 +145,12 @@ fun SharedPlaylistDialogComponent(
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onToggleAll) {
+                        GradientButton(
+                            onClick = onToggleAll,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
                             Text(
                                 text =
                                     stringResource(
@@ -142,6 +161,7 @@ fun SharedPlaylistDialogComponent(
                                                 R.string.selection_select_all
                                             },
                                     ),
+                                maxLines = 1,
                             )
                         }
                     }

@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.techno.kurdtube.MainActivity
 import com.techno.kurdtube.R
 import com.techno.kurdtube.backend.locale.LocaleManager
+import com.techno.kurdtube.backend.notification.AppNotificationIcons
 import com.techno.kurdtube.backend.utils.LOG
 import com.techno.kurdtube.backend.utils.async
 import org.json.JSONArray
@@ -211,33 +212,35 @@ class UpdateManager(
     private fun showUpdateNotification(update: Update) {
         createNotificationChannel()
 
+        val localized = LocaleManager.wrap(context)
         val contentIntent = appPendingIntent()
         val downloadUrl = update.downloadUrl ?: update.githubUrl
         val downloadIntent = downloadPendingIntent(downloadUrl)
 
+        val text = localized.getString(R.string.update_notification_text, update.version)
+        val localizedNotes = UpdateNotes.localizedDescription(localized, update)
+        val bigText =
+            if (localizedNotes.isNullOrBlank()) {
+                text
+            } else {
+                "$text\n\n$localizedNotes"
+            }
+
         val notification =
             NotificationCompat
                 .Builder(context, UPDATE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.icon_update)
-                .setContentTitle(context.getString(R.string.update_notification_title))
-                .setContentText(
-                    context.getString(R.string.update_notification_text, update.version),
-                ).setStyle(
-                    NotificationCompat
-                        .BigTextStyle()
-                        .bigText(
-                            context.getString(
-                                R.string.update_notification_text,
-                                update.version,
-                            ),
-                        ),
-                ).setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setSmallIcon(R.drawable.ic_stat_kurdtube)
+                .setLargeIcon(AppNotificationIcons.largeIcon(context))
+                .setContentTitle(localized.getString(R.string.update_notification_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setContentIntent(contentIntent)
                 .setAutoCancel(true)
                 .addAction(
                     R.drawable.icon_download,
-                    context.getString(R.string.dialog_update_button_download),
+                    localized.getString(R.string.dialog_update_button_download),
                     downloadIntent,
                 ).build()
 
@@ -263,23 +266,25 @@ class UpdateManager(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
+        val localized = LocaleManager.wrap(context)
         val notification =
             NotificationCompat
                 .Builder(context, UPDATE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.icon_install)
-                .setContentTitle(context.getString(R.string.update_install_notification_title))
-                .setContentText(context.getString(R.string.update_install_notification_text))
+                .setSmallIcon(R.drawable.ic_stat_kurdtube)
+                .setLargeIcon(AppNotificationIcons.largeIcon(context))
+                .setContentTitle(localized.getString(R.string.update_install_notification_title))
+                .setContentText(localized.getString(R.string.update_install_notification_text))
                 .setStyle(
                     NotificationCompat
                         .BigTextStyle()
-                        .bigText(context.getString(R.string.update_install_notification_text)),
+                        .bigText(localized.getString(R.string.update_install_notification_text)),
                 ).setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .addAction(
                     R.drawable.icon_install,
-                    context.getString(R.string.update_install_notification_open),
+                    localized.getString(R.string.update_install_notification_open),
                     pendingIntent,
                 ).build()
 
@@ -319,13 +324,15 @@ class UpdateManager(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val localized = LocaleManager.wrap(context)
         val channel =
             NotificationChannel(
                 UPDATE_CHANNEL_ID,
-                context.getString(R.string.notification_channel_update),
+                localized.getString(R.string.notification_channel_update),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = context.getString(R.string.notification_channel_update_description)
+                description =
+                    localized.getString(R.string.notification_channel_update_description)
             }
         manager.createNotificationChannel(channel)
     }

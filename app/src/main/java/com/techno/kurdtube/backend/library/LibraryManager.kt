@@ -1,7 +1,9 @@
 package com.techno.kurdtube.backend.library
 
+import android.app.RecoverableSecurityException
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +124,10 @@ class LibraryManager(
             runCatching { databaseManager.findSongUris(videoId) }
                 .getOrDefault(emptyList<Uri>())
 
-        val uri = uris.firstOrNull { songManager.exists(it) } ?: return null
+        val uri =
+            uris.firstOrNull { uri ->
+                runCatching { songManager.exists(uri) }.getOrDefault(false)
+            } ?: return null
         return runCatching { songManager.getSingleSong(uri) }.getOrNull()
     }
 
@@ -169,53 +174,136 @@ class LibraryManager(
         }
 
         async {
-            filePermissionManager.handleSecurityException(
-                f = {
-                    val deleted = mutableListOf<Song>()
+            val alreadyGone = mutableListOf<Song>()
+            val deletedDirectly = mutableListOf<Song>()
+            val needsConsent = mutableListOf<Song>()
+            var recoverable: RecoverableSecurityException? = null
 
-                    for (song in uniqueSongs) {
-                        val exists =
-                            try {
-                                songManager.exists(song.contentUri)
-                            } catch (error: Exception) {
-                                if (error is SecurityException) throw error
-                                false
-                            }
-
-                        if (!exists) {
-                            // already gone; still clean the library row and playlist
-                            deleted.add(song)
-                            continue
+            for (song in uniqueSongs) {
+                val exists =
+                    try {
+                        songManager.exists(song.contentUri)
+                    } catch (error: SecurityException) {
+                        // A query can already require consent for a foreign file.
+                        needsConsent.add(song)
+                        if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                error is RecoverableSecurityException
+                        ) {
+                            recoverable = recoverable ?: error
                         }
-
-                        val rowsDeleted = songManager.deleteSong(song.contentUri)
-                        if (rowsDeleted > 0) deleted.add(song)
+                        continue
+                    } catch (error: Exception) {
+                        false
                     }
 
-                    if (playlistToUpdate != null && deleted.isNotEmpty()) {
-                        removeSongsFromPlaylist(playlistToUpdate, deleted)
-                    }
+                if (!exists) {
+                    // already gone; still clean the library row and playlist
+                    alreadyGone.add(song)
+                    continue
+                }
 
-                    sync {
-                        deleted.forEach { song ->
-                            songsStateList.removeAll { it.contentUri == song.contentUri }
-                            forgetHiddenSong(song)
-                        }
-                        onFinished(deleted.size)
+                try {
+                    if (songManager.deleteSong(song.contentUri) > 0) {
+                        deletedDirectly.add(song)
                     }
-                },
-                onSecurityException = {
+                } catch (error: SecurityException) {
+                    needsConsent.add(song)
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            error is RecoverableSecurityException
+                    ) {
+                        recoverable = recoverable ?: error
+                    }
+                } catch (error: Exception) {
+                    LOG("could not delete song: ${error.message}")
+                }
+            }
+
+            if (needsConsent.isNotEmpty()) {
+                // Android 11+ asks once for the whole selection instead of one
+                // system dialog per song.
+                val batchSender =
+                    mediaStoreManager
+                        .createDeleteRequest(needsConsent.map { it.contentUri })
+                        ?.intentSender
+
+                if (batchSender != null) {
+                    val immediate = deletedDirectly + alreadyGone
                     sync {
                         filePermissionManager.setRequest(
-                            FilePermissionRequest(it) { success ->
-                                if (success) {
-                                    deleteSongs(uniqueSongs, playlistToUpdate, onFinished)
+                            FilePermissionRequest(batchSender) { success ->
+                                val removed =
+                                    if (success) immediate + needsConsent else immediate
+                                if (removed.isNotEmpty()) {
+                                    completeSongDeletion(
+                                        playlistToUpdate = playlistToUpdate,
+                                        removedSongs = removed,
+                                        onFinished = onFinished,
+                                    )
                                 }
                             },
                         )
                     }
-                },
+                    return@async
+                }
+
+                val securityException = recoverable
+                if (securityException != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(
+                                securityException.userAction.actionIntent.intentSender,
+                            ) { success ->
+                                if (success) {
+                                    deleteSongs(uniqueSongs, playlistToUpdate, onFinished)
+                                } else if (deletedDirectly.isNotEmpty()) {
+                                    completeSongDeletion(
+                                        playlistToUpdate = playlistToUpdate,
+                                        removedSongs = deletedDirectly,
+                                        onFinished = onFinished,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    return@async
+                }
+
+                LOG("could not request permission to delete the selected songs")
+            }
+
+            completeSongDeletion(
+                playlistToUpdate = playlistToUpdate,
+                removedSongs = deletedDirectly + alreadyGone,
+                onFinished = onFinished,
             )
+        }
+    }
+
+    /** Cleans the library rows after the files were deleted (or were already missing). */
+    private fun completeSongDeletion(
+        playlistToUpdate: Playlist?,
+        removedSongs: List<Song>,
+        onFinished: (deletedCount: Int) -> Unit,
+    ) {
+        val unique = removedSongs.distinctBy { it.contentUri }
+        if (unique.isEmpty()) {
+            sync { onFinished(0) }
+            return
+        }
+
+        async {
+            if (playlistToUpdate != null) {
+                removeSongsFromPlaylist(playlistToUpdate, unique)
+            }
+            sync {
+                unique.forEach { song ->
+                    songsStateList.removeAll { it.contentUri == song.contentUri }
+                    forgetHiddenSong(song)
+                }
+                onFinished(unique.size)
+            }
         }
     }
 
@@ -422,76 +510,294 @@ class LibraryManager(
         }
 
         async {
-            filePermissionManager.handleSecurityException(
-                f = {
-                    val targetUris = targets.map { it.uri }.toSet()
-                    val otherPlaylistSongUris =
-                        playlistsStateList
-                            .filter { it.uri !in targetUris }
-                            .flatMap { playlist ->
-                                playlistManager.readPlaylist(playlist.uri).orEmpty()
-                            }.toSet()
+            val targetUris = targets.map { it.uri }.toSet()
+            val otherPlaylistSongUris =
+                playlistsStateList
+                    .filter { it.uri !in targetUris }
+                    .flatMap { playlist ->
+                        playlistManager.readPlaylist(playlist.uri).orEmpty()
+                    }.toSet()
+            val hiddenUris = hiddenSongUrisState
 
-                    val deletedPlaylists = mutableListOf<Playlist>()
-                    val deletedSongs = mutableListOf<Song>()
-                    val hiddenUris = hiddenSongUrisState
-
-                    for (target in targets) {
+            val songsToDelete =
+                targets
+                    .flatMap { target ->
                         val playlistSongUris =
                             playlistManager.readPlaylist(target.uri)?.toSet() ?: emptySet()
-
-                        val songsToDelete =
-                            songsStateList.filter { song ->
-                                val uri = song.contentUri.toString()
-                                uri in playlistSongUris &&
-                                    uri in hiddenUris &&
-                                    uri !in otherPlaylistSongUris
-                            }
-
-                        for (song in songsToDelete) {
-                            val exists =
-                                try {
-                                    songManager.exists(song.contentUri)
-                                } catch (error: Exception) {
-                                    if (error is SecurityException) throw error
-                                    false
-                                }
-
-                            if (!exists) {
-                                deletedSongs.add(song)
-                                continue
-                            }
-
-                            if (songManager.deleteSong(song.contentUri) > 0) {
-                                deletedSongs.add(song)
-                            }
+                        songsStateList.filter { song ->
+                            val uri = song.contentUri.toString()
+                            uri in playlistSongUris &&
+                                uri in hiddenUris &&
+                                uri !in otherPlaylistSongUris
                         }
+                    }.distinctBy { it.contentUri }
 
-                        val rowsDeleted = playlistManager.deletePlaylist(target.uri)
-                        if (rowsDeleted > 0) {
-                            deletedPlaylists.add(target)
+            val alreadyGone = mutableListOf<Song>()
+            val deletedDirectly = mutableListOf<Song>()
+            val needsConsent = mutableListOf<Song>()
+            val deletedPlaylists = mutableListOf<Playlist>()
+            val playlistsNeedingConsent = mutableListOf<Playlist>()
+            var recoverable: RecoverableSecurityException? = null
+
+            for (song in songsToDelete) {
+                val exists =
+                    try {
+                        songManager.exists(song.contentUri)
+                    } catch (error: SecurityException) {
+                        needsConsent.add(song)
+                        if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                error is RecoverableSecurityException
+                        ) {
+                            recoverable = recoverable ?: error
                         }
+                        continue
+                    } catch (error: Exception) {
+                        false
                     }
 
-                    sync {
-                        deletedPlaylists.forEach { playlistsStateList.remove(it) }
-                        deletedSongs.forEach { song ->
-                            songsStateList.removeAll { it.contentUri == song.contentUri }
-                            forgetHiddenSong(song)
-                        }
-                        onFinished(deletedPlaylists.size)
+                if (!exists) {
+                    alreadyGone.add(song)
+                    continue
+                }
+
+                try {
+                    if (songManager.deleteSong(song.contentUri) > 0) {
+                        deletedDirectly.add(song)
                     }
-                },
-                onSecurityException = {
+                } catch (error: SecurityException) {
+                    needsConsent.add(song)
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            error is RecoverableSecurityException
+                    ) {
+                        recoverable = recoverable ?: error
+                    }
+                } catch (error: Exception) {
+                    LOG("could not delete playlist song: ${error.message}")
+                }
+            }
+
+            if (needsConsent.isNotEmpty()) {
+                // Include the target playlist files in the same system request so
+                // one approval removes the selected songs and their playlists.
+                val consentUris =
+                    needsConsent.map { it.contentUri } + targets.map { it.uri }
+                val batchSender =
+                    mediaStoreManager.createDeleteRequest(consentUris)?.intentSender
+
+                if (batchSender != null) {
+                    val immediateSongs = deletedDirectly + alreadyGone
                     sync {
                         filePermissionManager.setRequest(
-                            FilePermissionRequest(it) { success ->
-                                if (success) deletePlaylists(targets, onFinished)
+                            FilePermissionRequest(batchSender) { success ->
+                                if (success) {
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs + needsConsent,
+                                        deletedPlaylists = targets,
+                                        onFinished = onFinished,
+                                    )
+                                } else if (immediateSongs.isNotEmpty()) {
+                                    // The playlist files still exist, so only clean
+                                    // up the songs that were already removed.
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs,
+                                        deletedPlaylists = emptyList(),
+                                        onFinished = null,
+                                    )
+                                }
                             },
                         )
                     }
-                },
+                    return@async
+                }
+
+                val securityException = recoverable
+                if (securityException != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val immediateSongs = deletedDirectly + alreadyGone
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(
+                                securityException.userAction.actionIntent.intentSender,
+                            ) { success ->
+                                if (success) {
+                                    deletePlaylists(targets, onFinished)
+                                } else if (immediateSongs.isNotEmpty()) {
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs,
+                                        deletedPlaylists = emptyList(),
+                                        onFinished = null,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    return@async
+                }
+
+                LOG("could not request permission to delete the playlist songs")
+                // Keep the playlist files so the songs that could not be deleted
+                // stay reachable; only clean up any songs already removed.
+                val immediateSongs = deletedDirectly + alreadyGone
+                if (immediateSongs.isNotEmpty()) {
+                    completePlaylistDeletion(
+                        targets = targets,
+                        deletedSongs = immediateSongs,
+                        deletedPlaylists = emptyList(),
+                        onFinished = null,
+                    )
+                }
+                return@async
+            }
+
+            for (target in targets) {
+                try {
+                    val rowsDeleted = playlistManager.deletePlaylist(target.uri)
+                    if (rowsDeleted > 0 || !playlistExists(target.uri)) {
+                        deletedPlaylists.add(target)
+                    }
+                } catch (error: SecurityException) {
+                    playlistsNeedingConsent.add(target)
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                            error is RecoverableSecurityException
+                    ) {
+                        recoverable = recoverable ?: error
+                    }
+                } catch (error: Exception) {
+                    LOG("could not delete playlist file: ${error.message}")
+                }
+            }
+
+            if (playlistsNeedingConsent.isNotEmpty()) {
+                val batchSender =
+                    mediaStoreManager
+                        .createDeleteRequest(playlistsNeedingConsent.map { it.uri })
+                        ?.intentSender
+
+                if (batchSender != null) {
+                    val immediateSongs = deletedDirectly + alreadyGone
+                    val immediatePlaylists = deletedPlaylists
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(batchSender) { success ->
+                                if (success) {
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs,
+                                        deletedPlaylists =
+                                            immediatePlaylists + playlistsNeedingConsent,
+                                        onFinished = onFinished,
+                                    )
+                                } else if (
+                                    immediateSongs.isNotEmpty() ||
+                                    immediatePlaylists.isNotEmpty()
+                                ) {
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs,
+                                        deletedPlaylists = immediatePlaylists,
+                                        onFinished = null,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    return@async
+                }
+
+                val securityException = recoverable
+                if (securityException != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val immediateSongs = deletedDirectly + alreadyGone
+                    val immediatePlaylists = deletedPlaylists
+                    sync {
+                        filePermissionManager.setRequest(
+                            FilePermissionRequest(
+                                securityException.userAction.actionIntent.intentSender,
+                            ) { success ->
+                                if (success) {
+                                    deletePlaylists(targets, onFinished)
+                                } else if (
+                                    immediateSongs.isNotEmpty() ||
+                                    immediatePlaylists.isNotEmpty()
+                                ) {
+                                    completePlaylistDeletion(
+                                        targets = targets,
+                                        deletedSongs = immediateSongs,
+                                        deletedPlaylists = immediatePlaylists,
+                                        onFinished = null,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    return@async
+                }
+
+                LOG("could not request permission to delete the playlist files")
+            }
+
+            completePlaylistDeletion(
+                targets = targets,
+                deletedSongs = deletedDirectly + alreadyGone,
+                deletedPlaylists = deletedPlaylists,
+                onFinished = onFinished,
             )
+        }
+    }
+
+    private fun playlistExists(uri: Uri): Boolean =
+        try {
+            playlistManager.getSinglePlaylist(uri)
+            true
+        } catch (error: SecurityException) {
+            true
+        } catch (error: Exception) {
+            false
+        }
+
+    /**
+     * Updates the library state after playlist files and their playlist-only songs
+     * were deleted (or were already missing). Any surviving playlist is rewritten
+     * without the songs that are gone.
+     */
+    private fun completePlaylistDeletion(
+        targets: List<Playlist>,
+        deletedSongs: List<Song>,
+        deletedPlaylists: List<Playlist>,
+        onFinished: ((deletedPlaylists: Int) -> Unit)?,
+    ) {
+        val uniqueSongs = deletedSongs.distinctBy { it.contentUri }
+        val uniquePlaylists = deletedPlaylists.distinctBy { it.uri }
+
+        async {
+            if (uniqueSongs.isNotEmpty()) {
+                val removedUris = uniqueSongs.map { it.contentUri.toString() }.toSet()
+                for (target in targets) {
+                    if (uniquePlaylists.any { it.uri == target.uri }) continue
+                    val storedUris =
+                        runCatching { playlistManager.readPlaylist(target.uri) }.getOrNull()
+                            ?: continue
+                    val remaining = storedUris.filterNot { it in removedUris }
+                    if (remaining.size != storedUris.size) {
+                        runCatching { playlistManager.writePlaylist(target.uri, remaining) }
+                    }
+                }
+            }
+
+            sync {
+                uniquePlaylists.forEach { playlist ->
+                    playlistsStateList.removeAll { it.uri == playlist.uri }
+                }
+                uniqueSongs.forEach { song ->
+                    songsStateList.removeAll { it.contentUri == song.contentUri }
+                    forgetHiddenSong(song)
+                }
+                onFinished?.invoke(uniquePlaylists.size)
+            }
         }
     }
 

@@ -30,6 +30,7 @@ var currentBrowser: YoutubeBrowser? = null // todo improve
 
 @Composable
 fun BrowserComponent(
+    darkTheme: Boolean = false,
     onLoad: (browser: YoutubeBrowser, firstLoad: Boolean) -> Unit,
     onFindDownload: (downloadInfo: YoutubeDownloadInfo?) -> Unit,
     onFindPlaylist: (playlistInfo: YoutubePlaylistDownloadInfo?) -> Unit = {},
@@ -92,6 +93,7 @@ fun BrowserComponent(
                         first = true
                     }
                     val browser = currentBrowser!!
+                    browser.applyTheme(darkTheme)
                     onLoad(browser, first)
                     browser.downloadListener = onFindDownload
                     browser.playlistListener = onFindPlaylist
@@ -107,6 +109,9 @@ fun BrowserComponent(
                         error = null
                     }
                     browser
+                },
+                update = { browser ->
+                    browser.applyTheme(darkTheme)
                 },
                 modifier = if (messageVisible) Modifier.size(0.dp) else Modifier.fillMaxSize(),
             )
